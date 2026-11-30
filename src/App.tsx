@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react'
 import { getDataBase } from './db/db'
 import './App.css'
 
-import { getFullTree } from './services/treeService';
+import { getFullTree } from './repositories/tree.repository';
 import type { TreeData } from './types/tree';
 
 // Sample data
