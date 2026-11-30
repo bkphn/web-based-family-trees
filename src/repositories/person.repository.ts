@@ -54,9 +54,7 @@ export async function deletePerson(id:number): Promise<void> {
 
 type CreatePersonData = {
     name: string;
-    posX?: number;
-    posY?: number;
-} & Partial<Omit<Person, 'id' | 'name' | 'posX' | 'posY'>>;
+} & Partial<Omit<Person, 'id' | 'name'>>;
 
 export async function createPerson(data: CreatePersonData): Promise<number> {
     if (!data.name || data.name.trim() === '') {
