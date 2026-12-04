@@ -51,7 +51,7 @@ export async function deletePerson(id:number): Promise<void> {
 
 
 
-export async function createPerson(data: Person): Promise<number> {
+export async function createPerson(data: Omit<Person,'id'>): Promise<number> {
     const db = await getDataBase();
 
     const mappedData = mapDataForSqlPrompt(data,COLUMN_MAP,true);
@@ -64,7 +64,11 @@ export async function createPerson(data: Person): Promise<number> {
     db.run(sql,values);
 
     const result = db.exec("SELECT last_insert_rowid()");
-    const newId = result[0].values[0][0] as number;
+    const rawValue = result[0]?.values[0]?.[0];
+    if (typeof rawValue !== 'number') {
+        throw new Error("Nie udało się pobrać ID nowo wstawionego rekordu.");
+    }
+    const newId: number = rawValue;
 
     await saveDatabase();
 

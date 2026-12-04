@@ -3,7 +3,7 @@ import type { Person } from '../types/tree'
 import type { Relation } from '../types/tree'
 import type { Group } from '../types/tree'
 import { getDataBase } from '../db/db'
-import type { QueryExecResult } from 'sql.js'
+import { parseSqlData } from './helper.functions'
 
 export async function getFullTree(): Promise<TreeData> {
     const db = await getDataBase();
@@ -46,19 +46,3 @@ export async function getFullTree(): Promise<TreeData> {
     return {persons: persons, relations: relations, groups: groups}
 }
 
-function parseSqlData<T = Record<string,any>>(sqlData: QueryExecResult[]): T[] {
-    const columns = sqlData[0]?.columns ?? [];
-    const rows = sqlData[0]?.values ?? [];
-
-    let data = []
-    const columnsLength = columns.length;
-    for (const row of rows) {
-        const record: Record<string,any> = {};
-        for (let i = 0; i < columnsLength; i++) {
-            let key = columns[i];
-            record[key] = row[i];
-        }
-        data.push(record)
-    }
-    return data as T[];
-}
