@@ -2,9 +2,9 @@ import type { Database, SqlValue } from 'sql.js';
 import { getDataBase, saveDatabase } from './db';
 
 // ID z tabeli strzalki (wstawiane w schema.ts)
-const STRZALKA_BRAK = 1;
-const STRZALKA_JEDNOKIERUNKOWA = 2;
-const STRZALKA_DWUKIERUNKOWA = 3;
+const GROT_BRAK = 1;
+const GROT_TROJKAT = 2;
+const GROT_OTWARTA = 3;
 
 function insert(db: Database, sql: string, params: SqlValue[]): number {
     db.run(sql, params);
@@ -31,37 +31,48 @@ function addPhoto(db: Database, name: string, text: string, color: string, fontS
 
 /** Usuwa wszystkie dane użytkownika (słownik strzalki zostaje). */
 export function clearData(db: Database): void {
-    const tables = ['relacje', 'os_zdj', 'os_grupa', 'notatki', 'osoby', 'zdjecia', 'grupy', 'typy_relacji'];
+    const tables = [
+        'relacje', 'os_zdj', 'os_grupa', 'notatki', 'pozycje_osob',
+        'osoby', 'zdjecia', 'grupy', 'typy_relacji',
+    ];
     for (const t of tables) db.run(`DELETE FROM ${t}`);
     db.run(`DELETE FROM sqlite_sequence WHERE name IN (${tables.map((t) => `'${t}'`).join(',')})`);
 }
+
+type Plec = 'male' | 'female' | 'other';
 
 type PersonSeed = {
     key: string;
     imie: string;
     nazwisko: string;
+    rodowe: string | null; // nazwisko rodowe (panieńskie)
+    plec: Plec;
     start: string | null;
     stop: string | null;
     color: string;
     x: number;
     y: number;
+    pinned: 0 | 1;
 };
 
 const PERSONS: PersonSeed[] = [
     // pokolenie 1
-    { key: 'jozef', imie: 'Józef', nazwisko: 'Kowalski', start: '1925-03-14', stop: '1999-11-02', color: '#5b7c99', x: 150, y: 50 },
-    { key: 'maria', imie: 'Maria', nazwisko: 'Kowalska', start: '1928-07-21', stop: '2010-01-30', color: '#b5656b', x: 400, y: 50 },
+    { key: 'jozef', imie: 'Józef', nazwisko: 'Kowalski', rodowe: null, plec: 'male', start: '1925-03-14', stop: '1999-11-02', color: '#5b7c99', x: 150, y: 50, pinned: 1 },
+    { key: 'maria', imie: 'Maria', nazwisko: 'Kowalska', rodowe: 'Nowak', plec: 'female', start: '1928-07-21', stop: '2010-01-30', color: '#b5656b', x: 400, y: 50, pinned: 1 },
     // pokolenie 2
-    { key: 'jan', imie: 'Jan', nazwisko: 'Kowalski', start: '1952-05-09', stop: null, color: '#4f8a6b', x: 150, y: 250 },
-    { key: 'anna', imie: 'Anna', nazwisko: 'Kowalska', start: '1954-12-01', stop: null, color: '#a0689f', x: 400, y: 250 },
-    { key: 'tomasz', imie: 'Tomasz', nazwisko: 'Wiśniewski', start: '1950', stop: null, color: '#c58a3c', x: 650, y: 250 },
+    { key: 'jan', imie: 'Jan', nazwisko: 'Kowalski', rodowe: null, plec: 'male', start: '1952-05-09', stop: null, color: '#4f8a6b', x: 150, y: 250, pinned: 0 },
+    { key: 'anna', imie: 'Anna', nazwisko: 'Kowalska', rodowe: 'Wiśniewska', plec: 'female', start: '1954-12-01', stop: null, color: '#a0689f', x: 400, y: 250, pinned: 0 },
+    { key: 'tomasz', imie: 'Tomasz', nazwisko: 'Wiśniewski', rodowe: null, plec: 'male', start: '1950', stop: null, color: '#c58a3c', x: 650, y: 250, pinned: 0 },
     // pokolenie 3
-    { key: 'piotr', imie: 'Piotr', nazwisko: 'Kowalski', start: '1980-02-18', stop: null, color: '#3f6fb0', x: 100, y: 450 },
-    { key: 'kasia', imie: 'Katarzyna', nazwisko: 'Kowalska', start: '1982-09-25', stop: null, color: '#c0607f', x: 350, y: 450 },
+    { key: 'piotr', imie: 'Piotr', nazwisko: 'Kowalski', rodowe: null, plec: 'male', start: '1980-02-18', stop: null, color: '#3f6fb0', x: 100, y: 450, pinned: 0 },
+    { key: 'kasia', imie: 'Katarzyna', nazwisko: 'Kowalska', rodowe: 'Lis', plec: 'female', start: '1982-09-25', stop: null, color: '#c0607f', x: 350, y: 450, pinned: 0 },
     // pokolenie 4
-    { key: 'zuzia', imie: 'Zuzanna', nazwisko: 'Kowalska', start: '2008-06-12', stop: null, color: '#d28a4a', x: 100, y: 650 },
-    { key: 'michal', imie: 'Michał', nazwisko: 'Kowalski', start: '2011-10-03', stop: null, color: '#4c9aa8', x: 350, y: 650 },
+    { key: 'zuzia', imie: 'Zuzanna', nazwisko: 'Kowalska', rodowe: null, plec: 'female', start: '2008-06-12', stop: null, color: '#d28a4a', x: 100, y: 650, pinned: 0 },
+    { key: 'michal', imie: 'Michał', nazwisko: 'Kowalski', rodowe: null, plec: 'male', start: '2011-10-03', stop: null, color: '#4c9aa8', x: 350, y: 650, pinned: 0 },
 ];
+
+// Koniec relacji: osoba albo grupa
+type Ref = ['osoba' | 'grupa', number];
 
 /**
  * Czyści bazę i wgrywa przykładowe dane.
@@ -74,36 +85,42 @@ export async function loadSampleData(): Promise<{ osoby: number; relacje: number
     try {
         clearData(db);
 
-        // --- OSOBY (+ ikony) ---
+        // --- OSOBY (+ ikony + pozycje) ---
         const p: Record<string, number> = {};
         for (const s of PERSONS) {
             const initials = s.imie[0] + s.nazwisko[0];
             const iconId = addPhoto(db, `ikona_${s.key}.svg`, initials, s.color);
             p[s.key] = insert(
                 db,
-                `INSERT INTO osoby (imie, nazwisko, data_start, data_stop, id_zdj, pos_x, pos_y)
+                `INSERT INTO osoby (imie, nazwisko, nazwisko_rodowe, data_start, data_stop, plec, id_zdj)
                  VALUES (?, ?, ?, ?, ?, ?, ?)`,
-                [s.imie, s.nazwisko, s.start, s.stop, iconId, s.x, s.y],
+                [s.imie, s.nazwisko, s.rodowe, s.start, s.stop, s.plec, iconId],
+            );
+            db.run(
+                'INSERT INTO pozycje_osob (id_osoby, x, y, pinned) VALUES (?, ?, ?, ?)',
+                [p[s.key], s.x, s.y, s.pinned],
             );
         }
 
         // --- TYPY RELACJI ---
-        const tRodzic = insert(db, 'INSERT INTO typy_relacji (nazwa, kolor, id_strzalki) VALUES (?, ?, ?)',
-            ['rodzic → dziecko', '#2e7d32', STRZALKA_JEDNOKIERUNKOWA]);
-        const tMalzenstwo = insert(db, 'INSERT INTO typy_relacji (nazwa, kolor, id_strzalki) VALUES (?, ?, ?)',
-            ['małżeństwo', '#c62828', STRZALKA_DWUKIERUNKOWA]);
-        const tZnajomosc = insert(db, 'INSERT INTO typy_relacji (nazwa, kolor, id_strzalki) VALUES (?, ?, ?)',
-            ['znajomość', '#757575', STRZALKA_BRAK]);
-        const tWspolpraca = insert(db, 'INSERT INTO typy_relacji (nazwa, kolor, id_strzalki) VALUES (?, ?, ?)',
-            ['współpraca', '#1565c0', STRZALKA_DWUKIERUNKOWA]);
+        const addType = (nazwa: string, kolor: string, styl: string, kierunkowa: 0 | 1, grot: number) =>
+            insert(
+                db,
+                `INSERT INTO typy_relacji (nazwa, kolor, styl_linii, kierunkowa, id_strzalki)
+                 VALUES (?, ?, ?, ?, ?)`,
+                [nazwa, kolor, styl, kierunkowa, grot],
+            );
+        const tRodzic = addType('rodzic → dziecko', '#2e7d32', 'solid', 1, GROT_TROJKAT);
+        const tMalzenstwo = addType('małżeństwo', '#c62828', 'solid', 0, GROT_BRAK);
+        const tZnajomosc = addType('znajomość', '#757575', 'dotted', 0, GROT_BRAK);
+        const tWspolpraca = addType('współpraca', '#1565c0', 'dashed', 1, GROT_OTWARTA);
 
         // --- GRUPY ---
-        const gRodzina = insert(db, 'INSERT INTO grupy (nazwa, opis, kolor) VALUES (?, ?, ?)',
-            ['Rodzina Kowalskich', 'Główna linia rodu Kowalskich', '#fde68a']);
-        const gSzkola = insert(db, 'INSERT INTO grupy (nazwa, opis, kolor) VALUES (?, ?, ?)',
-            ['Szkoła Podstawowa nr 5', 'Klasa 6B i 3A', '#bfdbfe']);
-        const gFirma = insert(db, 'INSERT INTO grupy (nazwa, opis, kolor) VALUES (?, ?, ?)',
-            ['Kowalski Stolarstwo', 'Rodzinny warsztat założony w 1958 r.', '#bbf7d0']);
+        const addGroup = (nazwa: string, opis: string, kolor: string) =>
+            insert(db, 'INSERT INTO grupy (nazwa_grupy, opis_grupy, kolor) VALUES (?, ?, ?)', [nazwa, opis, kolor]);
+        const gRodzina = addGroup('Rodzina Kowalskich', 'Główna linia rodu Kowalskich', '#fde68a');
+        const gSzkola = addGroup('Szkoła Podstawowa nr 5', 'Klasa 6B i 3A', '#bfdbfe');
+        const gFirma = addGroup('Kowalski Stolarstwo', 'Rodzinny warsztat założony w 1958 r.', '#bbf7d0');
 
         // --- OS_GRUPA ---
         const osGrupa: [string, number, string | null][] = [
@@ -127,28 +144,39 @@ export async function loadSampleData(): Promise<{ osoby: number; relacje: number
 
         // --- RELACJE (osoba-osoba i osoba-grupa) ---
         let relacje = 0;
-        const rel = (t1: 'osoba' | 'grupa', id1: number, t2: 'osoba' | 'grupa', id2: number, typ: number) => {
-            insert(db, 'INSERT INTO relacje (typ1, id1, typ2, id2, id_typu) VALUES (?, ?, ?, ?, ?)', [t1, id1, t2, id2, typ]);
+        const rel = (od: Ref, dok: Ref, typ: number) => {
+            insert(
+                db,
+                `INSERT INTO relacje (id_osoby_od, id_grupy_od, id_osoby_do, id_grupy_do, id_typu)
+                 VALUES (?, ?, ?, ?, ?)`,
+                [
+                    od[0] === 'osoba' ? od[1] : null,
+                    od[0] === 'grupa' ? od[1] : null,
+                    dok[0] === 'osoba' ? dok[1] : null,
+                    dok[0] === 'grupa' ? dok[1] : null,
+                    typ,
+                ],
+            );
             relacje++;
         };
-        const os = (k: string) => p[k];
+        const os = (k: string): Ref => ['osoba', p[k]];
 
         // małżeństwa
-        rel('osoba', os('jozef'), 'osoba', os('maria'), tMalzenstwo);
-        rel('osoba', os('jan'), 'osoba', os('anna'), tMalzenstwo);
-        rel('osoba', os('piotr'), 'osoba', os('kasia'), tMalzenstwo);
+        rel(os('jozef'), os('maria'), tMalzenstwo);
+        rel(os('jan'), os('anna'), tMalzenstwo);
+        rel(os('piotr'), os('kasia'), tMalzenstwo);
 
         // rodzice → dzieci
-        for (const rodzic of ['jozef', 'maria']) rel('osoba', os(rodzic), 'osoba', os('jan'), tRodzic);
-        for (const rodzic of ['jan', 'anna']) rel('osoba', os(rodzic), 'osoba', os('piotr'), tRodzic);
+        for (const rodzic of ['jozef', 'maria']) rel(os(rodzic), os('jan'), tRodzic);
+        for (const rodzic of ['jan', 'anna']) rel(os(rodzic), os('piotr'), tRodzic);
         for (const rodzic of ['piotr', 'kasia']) {
-            rel('osoba', os(rodzic), 'osoba', os('zuzia'), tRodzic);
-            rel('osoba', os(rodzic), 'osoba', os('michal'), tRodzic);
+            rel(os(rodzic), os('zuzia'), tRodzic);
+            rel(os(rodzic), os('michal'), tRodzic);
         }
 
         // znajomość i współpraca (w tym osoba → grupa)
-        rel('osoba', os('tomasz'), 'osoba', os('jan'), tZnajomosc);
-        rel('osoba', os('tomasz'), 'grupa', gFirma, tWspolpraca);
+        rel(os('tomasz'), os('jan'), tZnajomosc);
+        rel(os('tomasz'), ['grupa', gFirma], tWspolpraca);
 
         // --- NOTATKI ---
         const notatki: [string, string, number][] = [
@@ -162,7 +190,7 @@ export async function loadSampleData(): Promise<{ osoby: number; relacje: number
             ['zuzia', 'Interesuje się malarstwem.', 0],
         ];
         for (const [k, tresc, pinned] of notatki) {
-            insert(db, 'INSERT INTO notatki (tresc, id_os, pinned) VALUES (?, ?, ?)', [tresc, p[k], pinned]);
+            insert(db, 'INSERT INTO notatki (tresc_notatki, id_os, pinned) VALUES (?, ?, ?)', [tresc, p[k], pinned]);
         }
 
         // --- GALERIA (os_zdj) ---
