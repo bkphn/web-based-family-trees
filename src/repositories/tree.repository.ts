@@ -13,12 +13,12 @@ export async function getFullTree(): Promise<TreeData> {
         SELECT 
             id,
             imie as name,
+            nazwisko_rodowe as birthSurname,
             nazwisko as surname,
             data_start as birthDate,
             data_stop as deathDate,
             id_zdj as photoId,
-            pos_x as posX,
-            pos_y as posY
+            plec as sex
         FROM osoby`)
     let persons = parseSqlData<Person>(personsResult)
 
@@ -27,10 +27,10 @@ export async function getFullTree(): Promise<TreeData> {
         SELECT
             id,
             id_typu as typeId,
-            typ1 as personAType,
-            id1 as personAId,
-            typ2 as personBType,
-            id2 as personBId
+            id_osoby_od as personAId,
+            id_grupy_od as groupAId,
+            id_osoby_do as personBId,
+            id_grupy_do as groupBId
         FROM relacje`)
     let relations = parseSqlData<Relation>(relationsResult)
 
@@ -38,8 +38,8 @@ export async function getFullTree(): Promise<TreeData> {
     const groupsResult = db.exec(`
         SELECT
             id,
-            nazwa as name,
-            opis as description,
+            nazwa_grupy as name,
+            opis_grupy as description,
             kolor as color
         FROM grupy`)
     let groups = parseSqlData<Group>(groupsResult)

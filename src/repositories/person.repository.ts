@@ -7,11 +7,11 @@ import { saveDatabase } from '../db/db';
 const COLUMN_MAP: Record<string, string> = {
     name: "imie",
     surname: "nazwisko",
+    birthSurname: "nazwisko_rodowe",
     birthDate: "data_start",
     deathDate: "data_stop",
     photoId: "id_zdj",
-    posX: "pos_x",
-    posY: "pos_y",
+    sex: "plec",
 };
 
 export async function updatePerson(id: number, data: Partial<Omit<Person,'id'>>): Promise<void> {

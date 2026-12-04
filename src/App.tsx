@@ -11,7 +11,6 @@ import type { TreeData } from './types/tree';
 // Sample data
 import { loadSampleData } from './db/seed';
 
-
 export default function App() {
   const [status, setStatus] = useState<string>('Trwa uruchamianiae silnika SQLite...');
   const [tree, setTree] = useState<TreeData | null>(null);
@@ -87,7 +86,7 @@ export default function App() {
               <ul>
                 {tree.relations.map((relation) => (
                   <li key = {relation.id}>
-                    {relation.personAType} #{relation.personAId} &rarr; {relation.personBType} #{relation.personBId} (typ relacji: {relation.typeId})
+                    #{relation.personAId} {relation.groupAId} &rarr; #{relation.personBId} {relation.groupBId} (typ relacji: {relation.typeId})
                   </li>
                 ))}
               </ul>
