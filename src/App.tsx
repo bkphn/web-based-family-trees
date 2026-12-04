@@ -1,9 +1,9 @@
-import AppLayout from './app/AppLayout'
-import GraphViewport from './graph/components/GraphViewport'
+import AppLayout from './app/AppLayout';
+import GraphViewport from './graph/components/GraphViewport';
 
-import { useEffect, useState } from 'react'
-import { getDataBase } from './db/db'
-import './App.css'
+import { useEffect, useState } from 'react';
+import { getDataBase } from './db/db';
+import './App.css';
 
 import { getFullTree } from './repositories/tree.repository';
 import type { TreeData } from './types/tree';
@@ -32,10 +32,10 @@ export default function App() {
         await loadSampleData();
         const data = await getFullTree();
         console.log('Pobrane dane z bazy:', data);
-        setTree(data)
+        setTree(data);
       } catch (error: unknown) {
-        console.error("Złapany błąd:", error)
-        if (!isMounted) return
+        console.error("Złapany błąd:", error);
+        if (!isMounted) return;
         const message = error instanceof Error? error.message: 'Nieznany błąd';
         setStatus(`Błąd uruchamiania bazy: ${message}`);  
       }
@@ -46,7 +46,7 @@ export default function App() {
     return () => {
       isMounted = false;
     }
-  },[])
+  },[]);
 
   const showGraphViewport = false /* true – widok grafu | false – wasze menu */
 
