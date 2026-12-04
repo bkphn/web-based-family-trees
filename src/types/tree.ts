@@ -2,21 +2,21 @@ export interface Person {
     id: number;
     name: string;
     surname: string;
+    birthSurname: string;
     birthDate: string;
     deathDate: string | null;
     photoId: number | null;
-    posX: number;
-    posY: number;
+    sex: 'male' | 'female' | 'other';
 }
 export interface Relation {
     id: number;
     typeId: number;
 
-    personAType: 'osoba' | 'grupa';
     personAId: number;
+    groupAId: number;
 
-    personBType: 'osoba' | 'grupa';
     personBId: number;
+    groupBId: number;
 }
 export interface Group {
     id: number;
