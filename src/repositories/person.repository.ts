@@ -2,8 +2,12 @@ import type { Person } from '../types/tree'
 
 import { getDataBase } from '../db/db'
 import { saveDatabase } from '../db/db';
-import { mapDataForSqlPrompt } from './helper.functions';
+import { buildInsertSQLPromptFromData } from './helper.functions';
+import { buildUpdateSQLPromptFromData } from './helper.functions';
+import { getLastInsertRowId } from './helper.functions';
 import { checkChangeCount } from './helper.functions';
+
+
 
 const COLUMN_MAP: Record<string, string> = {
     name: "imie",
@@ -21,15 +25,8 @@ export async function updatePerson(id: number, data: Partial<Omit<Person,'id'>>)
     }
     const db = await getDataBase();
 
-    const mappedData = mapDataForSqlPrompt(data,COLUMN_MAP,false);
-    const setClauses = mappedData.setClauses;
-    const values = mappedData.values
-
-    if (setClauses.length === 0) return;
-    values.push(id);
-
-    const sql = `UPDATE osoby SET ${setClauses.join(', ')} WHERE id = ?`;
-    db.run(sql, values);
+    const sql = buildUpdateSQLPromptFromData(id,'id',data,COLUMN_MAP,'osoby');
+    db.run(sql.sqlPrompt, sql.values);
 
     checkChangeCount(db,id)
 
@@ -54,21 +51,10 @@ export async function deletePerson(id:number): Promise<void> {
 export async function createPerson(data: Omit<Person,'id'>): Promise<number> {
     const db = await getDataBase();
 
-    const mappedData = mapDataForSqlPrompt(data,COLUMN_MAP,true);
-    console.log(mappedData)
-    const columns = mappedData.columns;
-    const placeholders= mappedData.placeholders;
-    const values= mappedData.values;
+    const sql = buildInsertSQLPromptFromData(data,COLUMN_MAP,'osoby')
+    db.run(sql.sqlPrompt,sql.values);
 
-    const sql = `INSERT INTO osoby (${columns.join(', ')}) VALUES (${placeholders.join(', ')})`;
-    db.run(sql,values);
-
-    const result = db.exec("SELECT last_insert_rowid()");
-    const rawValue = result[0]?.values[0]?.[0];
-    if (typeof rawValue !== 'number') {
-        throw new Error("Nie udało się pobrać ID nowo wstawionego rekordu.");
-    }
-    const newId: number = rawValue;
+    const newId = getLastInsertRowId(db);
 
     await saveDatabase();
 
