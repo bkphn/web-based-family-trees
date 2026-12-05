@@ -3,89 +3,76 @@ import type { Database } from 'sql.js';
 import type { QueryExecResult } from 'sql.js'
 
 
+type AllowedSQLTables = 'notatki' | 'osoby';
+type AllowedSQLIdColumn = 'id' | 'id_osoby';
+
 
 export function checkChangeCount(db: Database,id:number) : void {
     const changes = db.getRowsModified();
     if (changes === 0) {
-        throw new Error(`Osoba o id = ${id} nie istnieje w bazie danych!`);
+        throw new Error(`Brak wprowadzonych zmian. Rekord o id = ${id} nie istnieje w bazie danych!`);
     }
 }
 
 
 
 
-type UpdateResult = {
-    mode: "update",
-    setClauses: string[],
-    values: any[]
-}
-
-type InsertResult = {
-    mode: "insert",
-    columns: string[],
-    placeholders: string[],
-    values: any[]
-}
-
-type SqlBuilderResult = UpdateResult | InsertResult
-
-export function mapDataForSqlPrompt(data: Record<any,any>, columnMap: Record<string,string>,isInsert: false): UpdateResult;
-
-export function mapDataForSqlPrompt(data: Record<any,any>, columnMap: Record<string,string>,isInsert: true): InsertResult;
-
-/**
- * Maps data for sql prompt
- * @param sqlData Raw result of sql.exec(), Must have the same property names as in type T
- * @returns Array of objects with mapped values
+/** 
+ * Creates Insert SQL prompt from given data
+ * @param data object to create
+ * @returns sql prompt and values
  * 
- * @throws {Error} Throws error if any 
+ * @throws {Error} TO BE COMPLETED
  */
-export function mapDataForSqlPrompt(data: Record<any,any>, columnMap: Record<string,string>,isInsert: boolean): SqlBuilderResult {
-    if (!isInsert) {
-        // Here we generate only setClauses and values for Update sql prompt
-        const setClauses: string[] = []
-        const values: any[] = []
-        
-        for (const [key,value] of Object.entries(data)) {
-            if (value !== undefined) {
-                const column = columnMap[key];
-                if (column != null) {
-                    setClauses.push(`${column} = ?`);
-                    values.push(value)
-                }
+export function buildInsertSQLPromptFromData(data: Record<any,any>, columnMap: Record<string,string>, tableToInsert: AllowedSQLTables): {sqlPrompt: string, values: any[]} {
+    const columns: string[] = []
+    const placeholders: string[] = []
+    const values: any[] = []
+    for (const [key,value] of Object.entries(data)) {
+        if (value !== undefined) {
+            const column = columnMap[key];
+            if (column) {
+                columns.push(column);
+                placeholders.push('?');
+                values.push(value);
             }
-        }
-
-        return {
-            mode: "update",
-            setClauses: setClauses,
-            values: values
-        }
-    } else {
-
-        // Here we generate columns, placeholders and values for Insert sql prompt
-        const columns: string[] = []
-        const placeholders: string[] = []
-        const values: any[] = []
-        for (const [key,value] of Object.entries(data)) {
-            if (value !== undefined) {
-                const column = columnMap[key];
-                if (column) {
-                    columns.push(column);
-                    placeholders.push('?');
-                    values.push(value);
-                }
-            }
-        }
-        return {
-            mode: 'insert',
-            columns: columns,
-            placeholders: placeholders,
-            values: values,
         }
     }
+    const sqlPrompt = `INSERT INTO ${tableToInsert} (${columns.join(', ')}) VALUES (${placeholders.join(', ')})`;
+    return {sqlPrompt,values}
 }
 
+
+
+export function buildUpdateSQLPromptFromData(id: number,idColumnName: AllowedSQLIdColumn, data: Record<any,any>, columnMap: Record<string,string>, tableToUpdate: AllowedSQLTables): {sqlPrompt: string, values: any[]} {
+    const setClauses: string[] = []
+    const values: any[] = []
+    
+    for (const [key,value] of Object.entries(data)) {
+        if (value !== undefined) {
+            const column = columnMap[key];
+            if (column != null) {
+                setClauses.push(`${column} = ?`);
+                values.push(value)
+            }
+        }
+    }
+
+    if (setClauses.length === 0) throw new Error("Brak kolumn do UPDATE.")
+    values.push(id);
+    const sqlPrompt = `UPDATE ${tableToUpdate} SET ${setClauses.join(', ')} WHERE ${idColumnName} = ?`;
+    return {sqlPrompt,values}
+}
+
+
+export function getLastInsertRowId(dataBase: Database) : number {
+    const result = dataBase.exec("SELECT last_insert_rowid()");
+    const rawValue = result[0]?.values[0]?.[0];
+    if (typeof rawValue !== 'number') {
+        throw new Error("Nie udało się pobrać ID nowo wstawionego rekordu.");
+    }
+    return rawValue;
+}
 
 
 /**
