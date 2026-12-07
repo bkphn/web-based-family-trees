@@ -8,12 +8,25 @@ export interface Person {
     sex?: 'male' | 'female' | 'other';
     photoId?: number | null;
 }
+
 export interface Note {
     id: number;
     text: string;
     personId: number;
     pinned: boolean;
 }
+
+export interface PersonPosition {
+    personId: number;
+    x: number;
+    y: number;
+    pinned: boolean;
+}
+
+
+
+
+
 
 export interface Relation {
     id: number;

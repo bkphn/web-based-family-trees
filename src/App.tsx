@@ -11,21 +11,9 @@ import type { TreeData } from './types/tree';
 // Sample data
 import { loadSampleData } from './db/seed';
 
-import { createNote } from './repositories/notes.repository';
-import { updateNote } from './repositories/notes.repository';
-import { getNotes } from './repositories/notes.repository';
+// Testing
+import "./devTools"
 
-(window as any).createNote = createNote;
-(window as any).updateNote = updateNote;
-(window as any).getNotes = getNotes;
-
-
-import { createPerson } from './repositories/person.repository';
-import { updatePerson } from './repositories/person.repository';
-
-(window as any).createPerson = createPerson;
-(window as any).updatePerson = updatePerson;
-(window as any).getFullTree = getFullTree;
 
 export default function App() {
   const [status, setStatus] = useState<string>('Trwa uruchamianiae silnika SQLite...');

@@ -15,8 +15,8 @@ const COLUMN_MAP: Record<string, string> = {
     birthSurname: "nazwisko_rodowe",
     birthDate: "data_start",
     deathDate: "data_stop",
-    photoId: "id_zdj",
     sex: "plec",
+    photoId: "id_zdj",
 };
 
 export async function updatePerson(id: number, data: Partial<Omit<Person,'id'>>): Promise<void> {

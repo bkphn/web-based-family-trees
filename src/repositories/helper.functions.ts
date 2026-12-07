@@ -3,7 +3,7 @@ import type { Database } from 'sql.js';
 import type { QueryExecResult } from 'sql.js'
 
 
-type AllowedSQLTables = 'notatki' | 'osoby';
+type AllowedSQLTables = 'notatki' | 'osoby' | "pozycje_osob";
 type AllowedSQLIdColumn = 'id' | 'id_osoby';
 
 
@@ -15,35 +15,14 @@ export function checkChangeCount(db: Database,id:number) : void {
 }
 
 
-
-
 /** 
- * Creates Insert SQL prompt from given data
- * @param data object to create
+ * Creates Update SQL prompt from given data
+ * @param data data to
+ * @param idColumnName name of id column in database
+ * @param columnMap a map that converts type property names to names in database table, for example: name: "imie"
+ * @param tableToUpdate name of table in database for update
  * @returns sql prompt and values
- * 
- * @throws {Error} TO BE COMPLETED
  */
-export function buildInsertSQLPromptFromData(data: Record<any,any>, columnMap: Record<string,string>, tableToInsert: AllowedSQLTables): {sqlPrompt: string, values: any[]} {
-    const columns: string[] = []
-    const placeholders: string[] = []
-    const values: any[] = []
-    for (const [key,value] of Object.entries(data)) {
-        if (value !== undefined) {
-            const column = columnMap[key];
-            if (column) {
-                columns.push(column);
-                placeholders.push('?');
-                values.push(value);
-            }
-        }
-    }
-    const sqlPrompt = `INSERT INTO ${tableToInsert} (${columns.join(', ')}) VALUES (${placeholders.join(', ')})`;
-    return {sqlPrompt,values}
-}
-
-
-
 export function buildUpdateSQLPromptFromData(id: number,idColumnName: AllowedSQLIdColumn, data: Record<any,any>, columnMap: Record<string,string>, tableToUpdate: AllowedSQLTables): {sqlPrompt: string, values: any[]} {
     const setClauses: string[] = []
     const values: any[] = []
@@ -63,6 +42,34 @@ export function buildUpdateSQLPromptFromData(id: number,idColumnName: AllowedSQL
     const sqlPrompt = `UPDATE ${tableToUpdate} SET ${setClauses.join(', ')} WHERE ${idColumnName} = ?`;
     return {sqlPrompt,values}
 }
+
+
+
+/** 
+ * Creates Insert SQL prompt from given data
+ * @param data object to create
+ * @param columnMap a map that converts type property names to names in database table, for example: name: "imie"
+ * @param tableToInsert name of table in database to insert data to
+ * @returns sql prompt and values
+ */
+export function buildInsertSQLPromptFromData(data: Record<any,any>, columnMap: Record<string,string>, tableToInsert: AllowedSQLTables): {sqlPrompt: string, values: any[]} {
+    const columns: string[] = []
+    const placeholders: string[] = []
+    const values: any[] = []
+    for (const [key,value] of Object.entries(data)) {
+        if (value !== undefined) {
+            const column = columnMap[key];
+            if (column) {
+                columns.push(column);
+                placeholders.push('?');
+                values.push(value);
+            }
+        }
+    }
+    const sqlPrompt = `INSERT INTO ${tableToInsert} (${columns.join(', ')}) VALUES (${placeholders.join(', ')})`;
+    return {sqlPrompt,values}
+}
+
 
 
 export function getLastInsertRowId(dataBase: Database) : number {
