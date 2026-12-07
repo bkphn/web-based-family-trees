@@ -14,14 +14,18 @@ const COLUMN_MAP: Record<string,string> = {
 
 
 export async function updatePersonPosition(personId: number, data: Partial<Omit<PersonPosition,'personId'>>): Promise<void> {
+    if (!data || typeof data !== 'object') {
+        throw new Error("Nie przekazano danych do aktualizacji pozycji!");
+    }
+    if (typeof personId !== 'number' || Number.isNaN(personId) || personId<=0) throw new Error("personId musi być poprawną, dodatnią numeryczną wartością!");
     if (data.x !== undefined) {
-        if (data.x === null) throw new Error("Współrzędna x nie może być równa null!");
+        if (typeof data.x !== 'number' || Number.isNaN(data.x)) throw new Error("Współrzędna x musi być poprawną wartością numeryczną!");
     }
     if (data.y !== undefined) {
-        if (data.y === null) throw new Error("Współrzędna y nie może być równa null!");
+        if (typeof data.y !== 'number' || Number.isNaN(data.y)) throw new Error("Współrzędna y musi być poprawną wartością numeryczną!");
     }
      if (data.pinned !== undefined) {
-        if (data.pinned === null) throw new Error("Pozycja nie może mieć pinned = null!");
+        if (typeof data.pinned !== 'boolean') throw new Error("Właśność pinned musi być wartością boolean!");
     }
 
     const db = await getDataBase();
@@ -35,6 +39,7 @@ export async function updatePersonPosition(personId: number, data: Partial<Omit<
 }
 
 export async function getPersonPosition(personId: number): Promise<PersonPosition> {
+    if (typeof personId !== 'number' || Number.isNaN(personId) || personId<=0) throw new Error("personId musi być poprawną, dodatnią numeryczną wartością!");
     const db = await getDataBase();
     const result = db.exec(`
         SELECT
