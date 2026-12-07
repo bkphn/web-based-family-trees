@@ -16,14 +16,18 @@ const COLUMN_MAP: Record<string,string> = {
 
 
 export async function updateNote(id: number, data: Partial<Omit<Note,'id'>>): Promise<void> {
+    if (!data || typeof data !== 'object') {
+        throw new Error("Nie przekazano danych do aktualizacji!");
+    }
+    if (typeof id !== 'number'  || Number.isNaN(id) || id <=0) throw new Error("Id notatki musi być liczbą!");
     if (data.text !== undefined) {
-        if (data.text === null || data.text.trim().length === 0) throw new Error("Notatka nie może mieć pustej treści!");
+        if (typeof data.text !== 'string' || data.text.trim().length === 0) throw new Error("Notatka nie może mieć pustej treści!");
     }
     if (data.personId !== undefined) {
-        if (data.personId === null) throw new Error("Notatka nie może mieć pustego id osoby!");
+        if (typeof data.personId !== 'number' || Number.isNaN(data.personId) || data.personId <= 0) throw new Error("Notatka musi mieć poprawne, dodatnie numeryczne Id osoby!");
     }
      if (data.pinned !== undefined) {
-        if (data.pinned === null) throw new Error("Notatka nie może mieć pinned = null!");
+        if (typeof data.pinned !== 'boolean') throw new Error("Pole pinned musi być wartością typu boolean!");
     }
 
     const db = await getDataBase();
@@ -38,6 +42,7 @@ export async function updateNote(id: number, data: Partial<Omit<Note,'id'>>): Pr
 }
 
 export async function deleteNote(id:number): Promise<void> {
+    if (typeof id !== 'number'  || Number.isNaN(id) || id <= 0) throw new Error("Id notatki musi być liczbą!");
     const db = await getDataBase();
 
     const sql = `DELETE FROM notatki WHERE id = ?`;
@@ -49,6 +54,18 @@ export async function deleteNote(id:number): Promise<void> {
 }
 
 export async function createNote(data: Omit<Note,'id'>): Promise<number> {
+    if (!data || typeof data !== 'object') {
+    throw new Error("Nie przekazano danych notatki!");
+    }
+    if (typeof data.text !== 'string' || data.text.trim().length === 0) {
+        throw new Error("Treść notatki jest wymagana i nie może być pusta!");
+    }
+    if (typeof data.personId !== 'number' || Number.isNaN(data.personId) || data.personId <=0) {
+        throw new Error("Wymagane jest poprawne, dodatnie numeryczne ID osoby!");
+    }
+    if (typeof data.pinned !== 'boolean') {
+        throw new Error("Pole 'pinned' musi mieć wartość true lub false!");
+    }
     const db = await getDataBase();
 
     const sql = buildInsertSQLPromptFromData(data,COLUMN_MAP,'notatki');
