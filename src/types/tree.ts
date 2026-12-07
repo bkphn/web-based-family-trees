@@ -1,11 +1,11 @@
 export interface Person {
     id: number;
     name: string;
-    surname?: string;
-    birthSurname?: string;
-    birthDate?: string;
+    surname?: string | null;
+    birthSurname?: string | null;
+    birthDate?: string | null;
     deathDate?: string | null;
-    sex?: 'male' | 'female' | 'other';
+    sex?: 'male' | 'female' | 'other' | null;
     photoId?: number | null;
 }
 
@@ -22,22 +22,22 @@ export interface PersonPosition {
     y: number;
     pinned: boolean;
 }
-
-
-
-
-
-
 export interface Relation {
     id: number;
+
+    personAId: number | null;
+    groupAId: number | null;
+
+    personBId: number | null;
+    groupBId: number | null;
+    
     typeId: number;
-
-    personAId: number;
-    groupAId: number;
-
-    personBId: number;
-    groupBId: number;
 }
+
+
+
+
+
 export interface Group {
     id: number;
     name: string;
