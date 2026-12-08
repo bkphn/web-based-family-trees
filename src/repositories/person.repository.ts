@@ -6,7 +6,10 @@ import { buildInsertSQLPromptFromData } from './helper.functions';
 import { buildUpdateSQLPromptFromData } from './helper.functions';
 import { getLastInsertRowId } from './helper.functions';
 import { checkChangeCount } from './helper.functions';
-
+import { checkIfDataEmpty } from './helper.functions';
+import { checkId } from './helper.functions';
+import { checkText } from './helper.functions';
+import { checkDate } from './helper.functions';
 
 
 const COLUMN_MAP: Record<string, string> = {
@@ -19,10 +22,18 @@ const COLUMN_MAP: Record<string, string> = {
     photoId: "id_zdj",
 };
 
+const ALLOWED_SEX_VALUES = ['male', 'female', 'other', null] as const;
 export async function updatePerson(id: number, data: Partial<Omit<Person,'id'>>): Promise<void> {
-    if (data.name !== undefined) {
-        if (data.name === null || data.name.trim().length === 0) throw new Error("Nie można ustawić imienia osoby na puste!");
+    checkIfDataEmpty(data);
+    checkId(id,"id",true,false);
+    checkText(data.name,"name",false);
+    checkDate(data.birthDate,"birthDate",false)
+    checkDate(data.deathDate,"deathDate",false)
+    if (data.sex !== undefined) {
+        if (!ALLOWED_SEX_VALUES.includes(data.sex)) throw new Error("Pole 'sex' musi mieć wartość: male, female, other lub null!");
     }
+    checkId(data.photoId,"photoId",false,true)
+
     const db = await getDataBase();
 
     const sql = buildUpdateSQLPromptFromData(id,'id',data,COLUMN_MAP,'osoby');
@@ -35,6 +46,7 @@ export async function updatePerson(id: number, data: Partial<Omit<Person,'id'>>)
 
 
 export async function deletePerson(id:number): Promise<void> {
+    checkId(id,"id",true,false)
     const db = await getDataBase();
 
     const sql = `DELETE FROM osoby WHERE id = ?`;
@@ -49,6 +61,14 @@ export async function deletePerson(id:number): Promise<void> {
 
 
 export async function createPerson(data: Omit<Person,'id'>): Promise<number> {
+    checkIfDataEmpty(data);
+    checkText(data.name,"name",true);
+    checkDate(data.birthDate,"birthDate",false)
+    checkDate(data.deathDate,"deathDate",false)
+    if (data.sex !== undefined) {
+        if (!ALLOWED_SEX_VALUES.includes(data.sex)) throw new Error("Pole 'sex' musi mieć wartość: male, female, other lub null!");
+    }
+    checkId(data.photoId,"photoId",false,true)
     const db = await getDataBase();
 
     const sql = buildInsertSQLPromptFromData(data,COLUMN_MAP,'osoby')
