@@ -66,7 +66,7 @@ function assertValidId(val: unknown, fieldName: string): asserts val is number {
     if (val === null) {
         throw new Error(`Nie można ręcznie ustawić ${fieldName} na null! Przypisz wartość do przeciwstawnego pola.`);
     }
-    checkId(val,fieldName,true);
+    checkId(val,fieldName,true,false);
 }
 
 export async function deleteRelation(id:number): Promise<void> {

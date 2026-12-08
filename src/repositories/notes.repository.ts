@@ -18,9 +18,9 @@ const COLUMN_MAP: Record<string,string> = {
 export async function updateNote(id: number, data: Partial<Omit<Note,'id'>>): Promise<void> {
     checkIfDataEmpty(data);
 
-    checkId(id,"Id",true);
+    checkId(id,"Id",true,false);
     checkText(data.text,"text",false);
-    checkId(data.personId,"personId",false);
+    checkId(data.personId,"personId",false,false);
     checkBoolean(data.pinned,"pinned",false);
 
     const db = await getDataBase();
@@ -49,7 +49,7 @@ export async function deleteNote(id:number): Promise<void> {
 export async function createNote(data: Omit<Note,'id'>): Promise<number> {
     checkIfDataEmpty(data);
     checkText(data.text,"text",true);
-    checkId(data.personId,"personId",true)
+    checkId(data.personId,"personId",true,false)
     checkBoolean(data.pinned,"pinned",true);
     const db = await getDataBase();
 

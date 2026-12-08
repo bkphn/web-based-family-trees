@@ -17,7 +17,7 @@ const COLUMN_MAP: Record<string,string> = {
 
 export async function updatePersonPosition(personId: number, data: Partial<Omit<PersonPosition,'personId'>>): Promise<void> {
     checkIfDataEmpty(data);
-    checkId(personId,"personId",true);
+    checkId(personId,"personId",true,false);
     checkNumber(data.x,"x",false);
     checkNumber(data.y,"y",false);
     checkBoolean(data.pinned,"pinned",false);
