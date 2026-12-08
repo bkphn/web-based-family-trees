@@ -160,7 +160,7 @@ function shouldValidate(value: unknown, label: string, necessary: boolean, allow
 }
 
 export function checkDate(date: unknown,label:string,necessary: boolean): void {
-    if (!shouldValidate(date,label,necessary)) return;
+    if (!shouldValidate(date,label,necessary,true)) return;
     if (typeof date !== 'string') throw new Error(`Pole ${label} musi być tekstem w formacie DD.MM.YYYY!`);
 
     // Formatting check
