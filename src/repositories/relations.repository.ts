@@ -6,7 +6,8 @@ import { buildInsertSQLPromptFromData } from "./helper.functions.ts";
 import { buildUpdateSQLPromptFromData } from "./helper.functions.ts";
 import { getLastInsertRowId } from "./helper.functions.ts";
 import { parseSqlData } from "./helper.functions.ts";
-
+import { checkIfDataEmpty } from "./helper.functions.ts";
+import { checkId } from "./helper.functions.ts";
 
 const COLUMN_MAP: Record<string,string> = {
 
@@ -19,7 +20,9 @@ const COLUMN_MAP: Record<string,string> = {
     typeId: "id_typu"
 }
 
+
 export async function updateRelation(id: number, data: Partial<Omit<Relation,'id'>>): Promise<void> {
+    checkIfDataEmpty(data)
     assertValidId(id, 'id');
     if (data.personAId !== undefined && data.groupAId !== undefined) {
         throw new Error("Nie można jednocześnie ustawić personAId oraz groupAId w relacji!")
@@ -63,9 +66,7 @@ function assertValidId(val: unknown, fieldName: string): asserts val is number {
     if (val === null) {
         throw new Error(`Nie można ręcznie ustawić ${fieldName} na null! Przypisz wartość do przeciwstawnego pola.`);
     }
-    if (typeof val !== 'number' || Number.isNaN(val) || val <= 0) {
-        throw new Error(`Własność ${fieldName} wymaga poprawnej, dodatniej liczby!`);
-    }
+    checkId(val,fieldName,true);
 }
 
 export async function deleteRelation(id:number): Promise<void> {
@@ -95,9 +96,7 @@ export type CreateRelationInput = SideA & SideB & {
   typeId: number;
 };
 export async function createRelation(data: CreateRelationInput): Promise<number> {
-    if (!data || typeof data !== 'object') {
-        throw new Error("Nie przekazano danych relacji!");
-    }
+    checkIfDataEmpty(data)
     
     if (data.personAId !== undefined && data.groupAId !== undefined) {
         throw new Error("Nie można jednocześnie ustawić personAId oraz groupAId w relacji!");

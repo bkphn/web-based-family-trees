@@ -112,3 +112,48 @@ function validateColumns(actualColumns: string[], RequiredColumns: readonly stri
     const actualSet = new Set(actualColumns);
     return RequiredColumns.every((col) => actualSet.has(col))
 }*/
+
+
+
+export function checkIfDataEmpty(data: unknown): void {
+    if (!data || typeof data !== 'object') {
+        throw new Error("Nie przekazano danych do aktualizacji!");
+    }
+}
+export function checkId(id: unknown,label: string,necessary : boolean): void {
+    if (!shouldValidate(id,label,necessary)) return;
+    if (typeof id !== 'number' || !Number.isInteger(id) || id <= 0) {
+        throw new Error(`${label} musi być dodatnią liczbą całkowitą!`);
+    }
+}
+
+export function checkText(text: unknown,label: string, necessary:boolean): void {
+    if (!shouldValidate(text,label,necessary)) return;
+    if (typeof text !== 'string' || text.trim().length === 0) throw new Error(`Pole ${label} nie może być puste!`);
+}
+
+
+export function checkBoolean(bool: unknown, label: string,necessary: boolean):void {
+    if (!shouldValidate(bool,label,necessary)) return;
+    if (typeof bool !== 'boolean') throw new Error(`Pole ${label} musi być wartością typu boolean!`);
+
+}
+
+export function checkNumber(val : unknown, label:string, necessary: boolean):void {
+    if (!shouldValidate(val,label,necessary)) return;
+    if (typeof val !== 'number' || Number.isNaN(val)) throw new Error(`Pole ${label} musi być liczbą!`);
+}
+
+function shouldValidate(value: unknown, label: string, necessary: boolean): boolean {
+    if (value === undefined) {
+        if (necessary) {
+            throw new Error(`${label} musi być podane!`);
+        }
+        return false;
+    }
+    if (value === null) {
+        throw new Error(`Pole ${label} nie może mieć wartości null!`);
+    }
+
+    return true;
+}
