@@ -49,3 +49,17 @@ import { getRelationTypes } from './repositories/relation.types.repository';
 (window as any).updateRelationType = updateRelationType;
 (window as any).deleteRelationType = deleteRelationType;
 (window as any).getRelationTypes = getRelationTypes;
+
+//GROUPS
+
+
+//RELATION TYPES
+import { createGroup } from './repositories/groups.repository';
+import { updateGroup } from './repositories/groups.repository';
+import { deleteGroup } from './repositories/groups.repository';
+import { getGroups } from './repositories/groups.repository';
+
+(window as any).createGroup = createGroup;
+(window as any).updateGroup = updateGroup;
+(window as any).deleteGroup = deleteGroup;
+(window as any).getGroups = getGroups;

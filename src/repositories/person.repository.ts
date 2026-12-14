@@ -1,16 +1,10 @@
 import type { Person } from '../types/tree'
 import { ALLOWED_SEX_VALUES } from '../types/tree';
 
-import { getDataBase } from '../db/db'
-import { saveDatabase } from '../db/db';
-import { buildInsertSQLPromptFromData } from './helper.functions';
-import { buildUpdateSQLPromptFromData } from './helper.functions';
-import { getLastInsertRowId } from './helper.functions';
-import { checkChangeCount } from './helper.functions';
-import { checkIfDataEmpty } from './helper.functions';
-import { checkId } from './helper.functions';
-import { checkText } from './helper.functions';
-import { checkDate } from './helper.functions';
+import { getDataBase, saveDatabase } from "../db/db.ts";
+import {  checkChangeCount, checkText, checkIfDataEmpty, checkId, checkDate } from "./validation.functions.ts";
+import { buildInsertSQLPromptFromData, buildUpdateSQLPromptFromData } from "./helper.functions.ts";
+import { getLastInsertRowId } from "./helper.functions.ts";
 
 
 const COLUMN_MAP: Record<string, string> = {

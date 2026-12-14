@@ -1,12 +1,9 @@
 import type { PersonPosition } from "../types/tree.ts"
 
 import { getDataBase, saveDatabase } from "../db/db.ts";
-import { checkBoolean, checkChangeCount } from "./helper.functions.ts";
+import { checkBoolean, checkChangeCount, checkIfDataEmpty, checkId, checkNumber } from "./validation.functions.ts";
 import { buildUpdateSQLPromptFromData } from "./helper.functions.ts";
 import { parseSqlData } from "./helper.functions.ts";
-import { checkIfDataEmpty } from "./helper.functions.ts";
-import { checkId } from "./helper.functions.ts";
-import { checkNumber } from "./helper.functions.ts";
 
 const COLUMN_MAP: Record<string,string> = {
     x: "x",

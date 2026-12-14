@@ -1,14 +1,9 @@
 import type { Relation } from "../types/tree.ts"
 
 import { getDataBase, saveDatabase } from "../db/db.ts";
-import { checkChangeCount } from "./helper.functions.ts";
-import { buildInsertSQLPromptFromData } from "./helper.functions.ts";
-import { buildUpdateSQLPromptFromData } from "./helper.functions.ts";
-import { getLastInsertRowId } from "./helper.functions.ts";
-import { parseSqlData } from "./helper.functions.ts";
-import { checkIfDataEmpty } from "./helper.functions.ts";
-import { checkId } from "./helper.functions.ts";
-
+import { checkChangeCount, checkIfDataEmpty, checkId } from "./validation.functions.ts";
+import { buildInsertSQLPromptFromData, buildUpdateSQLPromptFromData } from "./helper.functions.ts";
+import { getLastInsertRowId, parseSqlData } from "./helper.functions.ts";
 const COLUMN_MAP: Record<string,string> = {
 
     personAId: "id_osoby_od",
