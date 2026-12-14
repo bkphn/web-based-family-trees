@@ -18,10 +18,10 @@ const COLUMN_MAP: Record<string,string> = {
 export async function updateNote(id: number, data: Partial<Omit<Note,'id'>>): Promise<void> {
     checkIfDataEmpty(data);
 
-    checkId(id,"Id",true,false);
-    checkText(data.text,"text",false);
-    checkId(data.personId,"personId",false,false);
-    checkBoolean(data.pinned,"pinned",false);
+    checkId(id,"Id",{necessary:true, allowNull : false});
+    checkText(data.text,"text",{necessary:false, allowNull : false});
+    checkId(data.personId,"personId",{necessary:false, allowNull : false});
+    checkBoolean(data.pinned,"pinned",{necessary:false, allowNull : false});
 
     const db = await getDataBase();
 
@@ -48,9 +48,9 @@ export async function deleteNote(id:number): Promise<void> {
 
 export async function createNote(data: Omit<Note,'id'>): Promise<number> {
     checkIfDataEmpty(data);
-    checkText(data.text,"text",true);
-    checkId(data.personId,"personId",true,false)
-    checkBoolean(data.pinned,"pinned",true);
+    checkText(data.text,"text",{necessary:true, allowNull : false});
+    checkId(data.personId,"personId",{necessary:true, allowNull : false})
+    checkBoolean(data.pinned,"pinned",{necessary:true, allowNull : false});
     const db = await getDataBase();
 
     const sql = buildInsertSQLPromptFromData(data,COLUMN_MAP,'notatki');

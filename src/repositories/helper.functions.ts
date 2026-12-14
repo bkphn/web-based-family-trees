@@ -113,34 +113,37 @@ function validateColumns(actualColumns: string[], RequiredColumns: readonly stri
     return RequiredColumns.every((col) => actualSet.has(col))
 }*/
 
-
+interface CheckOptions {
+    necessary?: boolean;
+    allowNull?: boolean;
+}
 
 export function checkIfDataEmpty(data: unknown): void {
     if (!data || typeof data !== 'object') {
         throw new Error("Nie przekazano danych do aktualizacji!");
     }
 }
-export function checkId(id: unknown,label: string,necessary : boolean,allowNull: boolean): void {
+export function checkId(id: unknown,label: string,{ necessary = true, allowNull = false }: CheckOptions = {}): void {
     if (!shouldValidate(id,label,necessary,allowNull)) return;
     if (typeof id !== 'number' || !Number.isInteger(id) || id <= 0) {
         throw new Error(`${label} musi być dodatnią liczbą całkowitą!`);
     }
 }
 
-export function checkText(text: unknown,label: string, necessary:boolean): void {
-    if (!shouldValidate(text,label,necessary,false)) return;
+export function checkText(text: unknown,label: string, { necessary = true, allowNull = false }: CheckOptions = {}): void {
+    if (!shouldValidate(text,label,necessary,allowNull)) return;
     if (typeof text !== 'string' || text.trim().length === 0) throw new Error(`Pole ${label} nie może być puste!`);
 }
 
 
-export function checkBoolean(bool: unknown, label: string,necessary: boolean):void {
-    if (!shouldValidate(bool,label,necessary,false)) return;
+export function checkBoolean(bool: unknown, label: string,{ necessary = true, allowNull = false }: CheckOptions = {}):void {
+    if (!shouldValidate(bool,label,necessary,allowNull)) return;
     if (typeof bool !== 'boolean') throw new Error(`Pole ${label} musi być wartością typu boolean!`);
 
 }
 
-export function checkNumber(val : unknown, label:string, necessary: boolean):void {
-    if (!shouldValidate(val,label,necessary,false)) return;
+export function checkNumber(val : unknown, label:string, { necessary = true, allowNull = false }: CheckOptions = {}):void {
+    if (!shouldValidate(val,label,necessary,allowNull)) return;
     if (typeof val !== 'number' || Number.isNaN(val)) throw new Error(`Pole ${label} musi być liczbą!`);
 }
 
@@ -159,8 +162,8 @@ function shouldValidate(value: unknown, label: string, necessary: boolean, allow
     return true;
 }
 
-export function checkDate(date: unknown,label:string,necessary: boolean): void {
-    if (!shouldValidate(date,label,necessary,true)) return;
+export function checkDate(date: unknown,label:string,{ necessary = true, allowNull = false }: CheckOptions = {}): void {
+    if (!shouldValidate(date,label,necessary,allowNull)) return;
     if (typeof date !== 'string') throw new Error(`Pole ${label} musi być tekstem w formacie DD.MM.YYYY!`);
 
     // Formatting check
