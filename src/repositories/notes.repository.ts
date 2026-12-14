@@ -35,7 +35,7 @@ export async function updateNote(id: number, data: Partial<Omit<Note,'id'>>): Pr
 }
 
 export async function deleteNote(id:number): Promise<void> {
-    if (typeof id !== 'number'  || Number.isNaN(id) || id <= 0) throw new Error("Id notatki musi być liczbą!");
+    checkId(id,'id',{necessary:true,allowNull:false})
     const db = await getDataBase();
 
     const sql = `DELETE FROM notatki WHERE id = ?`;

@@ -3,7 +3,7 @@ import type { Database } from 'sql.js';
 import type { QueryExecResult } from 'sql.js'
 
 
-type AllowedSQLTables = 'notatki' | 'osoby' | "pozycje_osob" | 'relacje';
+type AllowedSQLTables = 'notatki' | 'osoby' | "pozycje_osob" | 'relacje' | 'typy_relacji';
 type AllowedSQLIdColumn = 'id' | 'id_osoby';
 
 
@@ -192,5 +192,17 @@ export function checkDate(date: unknown,label:string,{ necessary = true, allowNu
         parsedDate.getDate() !== day
     ) {
         throw new Error(`Pole ${label} zawiera nieistniejącą datę w kalendarzu!`);
+    }
+}
+
+export function checkColor(color: unknown, label:string, {necessary = true, allowNull = false}: CheckOptions = {}): void {
+    if (!shouldValidate(color,label,necessary,allowNull)) return;
+    if (typeof color !== 'string') throw new Error(`Pole ${label} musi być tekstem w formacie #xxxxxx!`);
+
+    const regex = /^#[0-9a-fA-F]{6}$/
+    const match = color.trim().match(regex);
+
+    if (!match) {
+        throw new Error(`Pole ${label} musi mieć format #xxxxxx! (np. #ff88AA)!`);
     }
 }

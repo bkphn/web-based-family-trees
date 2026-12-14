@@ -1,4 +1,5 @@
 import type { Person } from '../types/tree'
+import { ALLOWED_SEX_VALUES } from '../types/tree';
 
 import { getDataBase } from '../db/db'
 import { saveDatabase } from '../db/db';
@@ -22,7 +23,7 @@ const COLUMN_MAP: Record<string, string> = {
     photoId: "id_zdj",
 };
 
-const ALLOWED_SEX_VALUES = ['male', 'female', 'other', null] as const;
+
 export async function updatePerson(id: number, data: Partial<Omit<Person,'id'>>): Promise<void> {
     checkIfDataEmpty(data);
     checkId(id,"id",{necessary:true, allowNull : false});
@@ -32,7 +33,7 @@ export async function updatePerson(id: number, data: Partial<Omit<Person,'id'>>)
     checkDate(data.birthDate,"birthDate",{necessary:false, allowNull : true});
     checkDate(data.deathDate,"deathDate",{necessary:false, allowNull : true});
     if (data.sex !== undefined) {
-        if (!ALLOWED_SEX_VALUES.includes(data.sex)) throw new Error("Pole 'sex' musi mieć wartość: male, female, other lub null!");
+        if (!ALLOWED_SEX_VALUES.includes(data.sex)) throw new Error(`Pole 'sex' musi mieć wartość: ${ALLOWED_SEX_VALUES.map(String).join(', ')}!`);
     }
     checkId(data.photoId,"photoId",{necessary:false, allowNull : true})
 
@@ -70,7 +71,7 @@ export async function createPerson(data: Omit<Person,'id'>): Promise<number> {
     checkDate(data.birthDate,"birthDate",{necessary:false, allowNull : true})
     checkDate(data.deathDate,"deathDate",{necessary:false, allowNull : true})
     if (data.sex !== undefined) {
-        if (!ALLOWED_SEX_VALUES.includes(data.sex)) throw new Error("Pole 'sex' musi mieć wartość: male, female, other lub null!");
+        if (!ALLOWED_SEX_VALUES.includes(data.sex)) throw new Error(`Pole 'sex' musi mieć wartość: ${ALLOWED_SEX_VALUES.map(String).join(', ')}!`);
     }
     checkId(data.photoId,"photoId",{necessary:false, allowNull : true})
     const db = await getDataBase();

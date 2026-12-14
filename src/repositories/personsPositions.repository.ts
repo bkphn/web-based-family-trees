@@ -33,7 +33,7 @@ export async function updatePersonPosition(personId: number, data: Partial<Omit<
 }
 
 export async function getPersonPosition(personId: number): Promise<PersonPosition> {
-    if (typeof personId !== 'number' || Number.isNaN(personId) || personId<=0) throw new Error("personId musi być poprawną, dodatnią numeryczną wartością!");
+    checkId(personId,"personId",{necessary:true,allowNull:false});
     const db = await getDataBase();
     const result = db.exec(`
         SELECT
