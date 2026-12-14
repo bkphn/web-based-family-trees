@@ -1,5 +1,6 @@
 import AppLayout from './app/AppLayout';
 import GraphViewport from './graph/components/GraphViewport';
+import type { GraphNodeData, GraphEdgeData } from './graph/types'
 
 import { useEffect, useState } from 'react';
 import { getDataBase } from './db/db';
@@ -14,10 +15,21 @@ import { loadSampleData } from './db/seed';
 // Testing
 import "./devTools"
 
+const demoNodes: GraphNodeData[] = [
+  { id: 'a', label: 'A', x: 160, y: 140 },
+  { id: 'b', label: 'B', x: 360, y: 240 },
+]
+
+const demoEdges: GraphEdgeData[] = [
+  { id: 'ab', sourceId: 'a', targetId: 'b' },
+]
+
 
 export default function App() {
   const [status, setStatus] = useState<string>('Trwa uruchamianiae silnika SQLite...');
   const [tree, setTree] = useState<TreeData | null>(null);
+  const [nodes, setNodes] = useState<GraphNodeData[]>(demoNodes)
+
 
   useEffect(() => {
     let isMounted = true;
@@ -52,12 +64,29 @@ export default function App() {
     }
   },[]);
 
-  const showGraphViewport = false /* true – widok grafu | false – wasze menu */
+  const showGraphViewport = true /* true – widok grafu | false – wasze menu */
+
+const handleNodeMove = (id: string, dx: number, dy: number) => {
+  setNodes((currentNodes) =>
+    currentNodes.map((node) =>
+      node.id === id
+        ? { ...node, x: node.x + dx, y: node.y + dy }
+        : node
+    )
+  )
+}
+
 
   return (
     <AppLayout>
           {showGraphViewport ? (
-        <GraphViewport />
+        
+    <GraphViewport
+      nodes={nodes}
+      edges={demoEdges}
+      onNodeMove={handleNodeMove}
+    />
+
       ) : (
     <div style={{ padding: '2rem', fontFamily: 'sans-serif' }}>
       <h1>Multimedialne Drzewa Genealogiczne</h1>

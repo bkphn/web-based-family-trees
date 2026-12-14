@@ -1,63 +1,207 @@
-import './GraphViewport.css'
+import GraphWorld from './GraphWorld'
 import GraphNode from './GraphNode'
 import GraphEdge from './GraphEdge'
 import type { GraphNodeData, GraphEdgeData } from '../types'
+import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import './GraphViewport.css'
 
-export default function GraphViewport() {
+type GraphViewportProps = {
+  nodes: GraphNodeData[]
+  edges: GraphEdgeData[]
+  onNodeMove: (id: string, dx: number, dy: number) => void
+}
 
-    const nodeA = {
-        id: 'a',
-        label: 'A',
-        x: 160,
-        y: 140,
-        }
+export default function GraphViewport({
+  nodes,
+  edges,
+  onNodeMove,
+}: GraphViewportProps) {
 
-        const nodeB = {
-        id: 'b',
-        label: 'B',
-        x: 360,
-        y: 240,
-        }
+  const [offset, setOffset] = useState({ x: 80, y: 40 })
+  const [zoom, setZoom] = useState(1)
+  const viewportRef = useRef<HTMLDivElement>(null)
 
-        const nodes: GraphNodeData[] = [nodeA, nodeB]
+  const previousPointer = useRef<{
+    x: number
+    y: number
+  } | null>(null)
 
-        const edges: GraphEdgeData[] = [{ id: 'ab', sourceId: 'a', targetId: 'b' },
-                                        { id: 'bc', sourceId: 'b', targetId: 'c' },]
+  const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return
+
+    previousPointer.current = {
+      x: event.clientX,
+      y: event.clientY,
+    }
+
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
+
+  const handlePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return
+    if (!previousPointer.current) return
+
+    const dx = event.clientX - previousPointer.current.x
+    const dy = event.clientY - previousPointer.current.y
+
+    previousPointer.current = {
+      x: event.clientX,
+      y: event.clientY,
+    }
+
+    setOffset((current) => ({
+      x: current.x + dx,
+      y: current.y + dy,
+    }))
+  }
+
+  const handlePointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    previousPointer.current = null
+
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+  }
+
+  const handlePointerCancel = () => {
+    previousPointer.current = null
+  }
+
+  useEffect(() => {
+    const viewport = viewportRef.current
+    if (!viewport) return
+
+    const handleWheel = (event: WheelEvent) => {
+      event.preventDefault()
+
+      const rect = viewport.getBoundingClientRect()
+
+      const mouseX = event.clientX - rect.left
+      const mouseY = event.clientY - rect.top
+
+      const factor = Math.exp(-event.deltaY * 0.005)
+
+      const newZoom = Math.min(
+        3,
+        Math.max(0.5, zoom * factor)
+      )
+
+      const ratio = newZoom / zoom
+
+      setOffset({
+        x: mouseX - (mouseX - offset.x) * ratio,
+        y: mouseY - (mouseY - offset.y) * ratio,
+      })
+
+      setZoom(newZoom)
+    }
+
+    viewport.addEventListener('wheel', handleWheel, {
+      passive: false,
+    })
+
+    return () => {
+      viewport.removeEventListener('wheel', handleWheel)
+    }
+  }, [zoom, offset.x, offset.y])
+
+  const zoomAtCenter = (direction: number) => {
+    const viewport = viewportRef.current
+    if (!viewport) return
+
+    const rect = viewport.getBoundingClientRect()
+
+    const centerX = rect.width / 2
+    const centerY = rect.height / 2
+
+    const newZoom = Math.min(
+      3,
+      Math.max(0.5, zoom + direction * 0.25)
+    )
+
+    const ratio = newZoom / zoom
+
+    setOffset((current) => ({
+      x: centerX - (centerX - current.x) * ratio,
+      y: centerY - (centerY - current.y) * ratio,
+    }))
+
+    setZoom(newZoom)
+  }
 
   return (
-    <div className="graph-viewport relative h-full w-full overflow-hidden">
-      {/* Przestrzeń grafu */}
-      <div className="absolute inset-0">
+    <div ref={viewportRef}
+    
+         className="graph-viewport relative h-full w-full
+         overflow-hidden cursor-grab active:cursor-grabbing
+         select-none touch-none"
+         onPointerDown={handlePointerDown}
+         onPointerMove={handlePointerMove}
+         onPointerUp={handlePointerUp}
+         onPointerCancel={handlePointerCancel} 
+ 
+         style={{backgroundPosition: `${offset.x}px ${offset.y}px`,
+                 backgroundSize: `${20 * zoom}px ${20 * zoom}px`}}
+        >
 
-        {/* Warstwa połączeń */}
-        <svg className="absolute inset-0 h-full w-full">
+      <GraphWorld offsetX={offset.x} offsetY={offset.y} zoom={zoom}>
 
-            {edges.map((edge) => {
-            const source = nodes.find((node) => node.id === edge.sourceId)
-            const target = nodes.find((node) => node.id === edge.targetId)
+        {/* Warstwa krawędzi */}
+        <svg className="pointer-events-none absolute inset-0 h-full w-full overflow-visible">
+          {edges.map((edge) => {
+            const source = nodes.find(
+              (node) => node.id === edge.sourceId
+            )
+
+            const target = nodes.find(
+              (node) => node.id === edge.targetId
+            )
 
             if (!source || !target) return null
 
             return (
-            <GraphEdge
+              <GraphEdge
                 key={edge.id}
                 source={source}
                 target={target}
-            />
+              />
             )
-
-            })}
-
+          })}
         </svg>
 
         {/* Warstwa wierzchołków */}
         <div className="pointer-events-none absolute inset-0">
-            
-            {nodes.map((node) => (<GraphNode key={node.id} node={node} />))}
-
+          {nodes.map((node) => (
+            <GraphNode
+              key={node.id}
+              node={node}
+              onMove={(id, dx, dy) => {onNodeMove(id, dx / zoom, dy / zoom)}}
+            />
+          ))}
         </div>
 
-      </div>
+      </GraphWorld>
+
+              <div
+                className="absolute bottom-6 left-6 z-20 flex gap-2"
+                onPointerDown={(event) => event.stopPropagation()}
+              >
+                <button
+                  type="button"
+                  className="rounded-lg border bg-white px-4 py-2 shadow-sm"
+                  onClick={() => zoomAtCenter(-1)}
+                >
+                  −
+                </button>
+
+                <button
+                  type="button"
+                  className="rounded-lg border bg-white px-4 py-2 shadow-sm"
+                  onClick={() => zoomAtCenter(1)}
+                >
+                  +
+                </button>
+              </div>
     </div>
   )
 }
