@@ -37,3 +37,15 @@ import { getRelation } from './repositories/relations.repository';
 (window as any).updateRelation = updateRelation;
 (window as any).deleteRelation = deleteRelation;
 (window as any).getRelation = getRelation;
+
+//RELATION TYPES
+
+import { createRelationType } from './repositories/relation.types.repository';
+import { updateRelationType } from './repositories/relation.types.repository';
+import { deleteRelationType } from './repositories/relation.types.repository';
+import { getRelationTypes } from './repositories/relation.types.repository';
+
+(window as any).createRelationType = createRelationType;
+(window as any).updateRelationType = updateRelationType;
+(window as any).deleteRelationType = deleteRelationType;
+(window as any).getRelationTypes = getRelationTypes;

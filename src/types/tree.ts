@@ -1,3 +1,4 @@
+export const ALLOWED_SEX_VALUES = ['male', 'female', 'other', null] as const;
 export interface Person {
     id: number;
     name: string;
@@ -5,7 +6,7 @@ export interface Person {
     birthSurname?: string | null;
     birthDate?: string | null;
     deathDate?: string | null;
-    sex?: 'male' | 'female' | 'other' | null;
+    sex?: (typeof ALLOWED_SEX_VALUES)[number];
     photoId?: number | null;
 }
 
@@ -34,6 +35,15 @@ export interface Relation {
     typeId: number;
 }
 
+export const ALLOWED_LINESTYLE_VALUES = ['solid', 'dashed', 'dotted'] as const;
+export interface RelationType {
+    id: number;
+    name: string;
+    color: string;
+    lineStyle: (typeof ALLOWED_LINESTYLE_VALUES)[number];
+    directional: boolean;
+    arrowId: number;
+}
 
 
 

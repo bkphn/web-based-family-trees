@@ -17,10 +17,10 @@ const COLUMN_MAP: Record<string,string> = {
 
 export async function updatePersonPosition(personId: number, data: Partial<Omit<PersonPosition,'personId'>>): Promise<void> {
     checkIfDataEmpty(data);
-    checkId(personId,"personId",true,false);
-    checkNumber(data.x,"x",false);
-    checkNumber(data.y,"y",false);
-    checkBoolean(data.pinned,"pinned",false);
+    checkId(personId,"personId",{necessary:true, allowNull : false});
+    checkNumber(data.x,"x",{necessary:false, allowNull : false});
+    checkNumber(data.y,"y",{necessary:false, allowNull : false});
+    checkBoolean(data.pinned,"pinned",{necessary:false, allowNull : false});
 
     const db = await getDataBase();
     
@@ -33,7 +33,7 @@ export async function updatePersonPosition(personId: number, data: Partial<Omit<
 }
 
 export async function getPersonPosition(personId: number): Promise<PersonPosition> {
-    if (typeof personId !== 'number' || Number.isNaN(personId) || personId<=0) throw new Error("personId musi być poprawną, dodatnią numeryczną wartością!");
+    checkId(personId,"personId",{necessary:true,allowNull:false});
     const db = await getDataBase();
     const result = db.exec(`
         SELECT
