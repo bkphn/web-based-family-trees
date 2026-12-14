@@ -45,15 +45,16 @@ export interface RelationType {
     arrowId: number;
 }
 
-
-
-
 export interface Group {
     id: number;
     name: string;
-    description: string;
+    description: string | null;
     color: string;
 }
+
+
+
+
 export interface TreeData {
     persons: Person[];
     relations: Relation[];
