@@ -2,7 +2,7 @@ import type { RelationType } from "../types/tree.ts"
 import { ALLOWED_LINESTYLE_VALUES } from "../types/tree.ts";
 
 import { getDataBase, saveDatabase } from "../db/db.ts";
-import { checkBoolean, checkChangeCount, checkText, checkColor, checkId, checkIfDataEmpty } from "./helper.functions.ts";
+import { checkBoolean, checkChangeCount, checkText, checkIfDataEmpty, checkId, checkColor } from "./validation.functions.ts";
 import { buildInsertSQLPromptFromData, buildUpdateSQLPromptFromData } from "./helper.functions.ts";
 import { getLastInsertRowId, parseSqlData } from "./helper.functions.ts";
 
