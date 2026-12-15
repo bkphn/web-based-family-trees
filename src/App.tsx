@@ -1,6 +1,7 @@
 import AppLayout from './app/AppLayout';
 import GraphViewport from './graph/components/GraphViewport';
 import type { GraphNodeData, GraphEdgeData } from './graph/types'
+import PersonNode from './features/genealogy/components/PersonNode'
 
 import { useEffect, useState } from 'react';
 import { getDataBase } from './db/db';
@@ -16,14 +17,35 @@ import { loadSampleData } from './db/seed';
 import "./devTools"
 
 const demoNodes: GraphNodeData[] = [
-  { id: 'a', label: 'A', x: 160, y: 140 },
-  { id: 'b', label: 'B', x: 360, y: 240 },
+  { id: 'a', label: 'Piotr Zdebik', x: 160, y: 140 },
+  { id: 'b', label: 'Przemysław Pikosz', x: 360, y: 240 },
+  { id: 'c', label: 'Tomasz Przebindowski', x: 60, y: 240 },
+  { id: 'd', label: 'Adam Drażyk', x: 460, y: 240 },
 ]
+
+const demoPhotos: Record<string, string> = {
+  a: '/photos/piotr.jpg',
+  b: '/photos/przemyslaw.jpg',
+  c: '/photos/tomasz.jpg',
+  d: '/photos/adam.jpg',
+}
 
 const demoEdges: GraphEdgeData[] = [
   { id: 'ab', sourceId: 'a', targetId: 'b' },
+  { id: 'cd', sourceId: 'c', targetId: 'd' },
 ]
 
+const demoStart: Record<string, string> = {
+  a: '01.09.1939',
+  c: '01.01.1690',
+  d: '15.12.2077'
+}
+
+const demoEnd: Record<string, string> = {
+  b: '15.03.44 p.n.e.',
+  c: '31.12.499',
+  d: '31.02.2353'
+}
 
 export default function App() {
   const [status, setStatus] = useState<string>('Trwa uruchamianiae silnika SQLite...');
@@ -76,7 +98,6 @@ const handleNodeMove = (id: string, dx: number, dy: number) => {
   )
 }
 
-
   return (
     <AppLayout>
           {showGraphViewport ? (
@@ -85,6 +106,14 @@ const handleNodeMove = (id: string, dx: number, dy: number) => {
       nodes={nodes}
       edges={demoEdges}
       onNodeMove={handleNodeMove}
+      renderNode={(node) => (
+        <PersonNode
+          name={node.label}
+          photoUrl={demoPhotos[node.id]}
+          startDate={demoStart[node.id]}
+          endDate={demoEnd[node.id]}
+        />
+      )}
     />
 
       ) : (

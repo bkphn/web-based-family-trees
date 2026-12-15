@@ -1,13 +1,17 @@
-
-import { useRef, type PointerEvent } from 'react'
+import { useRef, type PointerEvent, type ReactNode } from 'react'
 import type { GraphNodeData } from '../types'
 
 type GraphNodeProps = {
   node: GraphNodeData
   onMove: (id: string, dx: number, dy: number) => void
+  children?: ReactNode
 }
 
-export default function GraphNode({ node, onMove }: GraphNodeProps) {
+export default function GraphNode({
+  node,
+  onMove,
+  children,
+}: GraphNodeProps) {
   const previousPointer = useRef<{ x: number; y: number } | null>(null)
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
@@ -63,7 +67,7 @@ export default function GraphNode({ node, onMove }: GraphNodeProps) {
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerCancel}
     >
-      {node.label}
+      {children ?? node.label}
     </div>
   )
 }
