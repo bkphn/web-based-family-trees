@@ -2,19 +2,21 @@ import GraphWorld from './GraphWorld'
 import GraphNode from './GraphNode'
 import GraphEdge from './GraphEdge'
 import type { GraphNodeData, GraphEdgeData } from '../types'
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import './GraphViewport.css'
 
 type GraphViewportProps = {
   nodes: GraphNodeData[]
   edges: GraphEdgeData[]
   onNodeMove: (id: string, dx: number, dy: number) => void
+  renderNode?: (node: GraphNodeData) => ReactNode
 }
 
 export default function GraphViewport({
   nodes,
   edges,
   onNodeMove,
+  renderNode,
 }: GraphViewportProps) {
 
   const [offset, setOffset] = useState({ x: 80, y: 40 })
@@ -176,7 +178,9 @@ export default function GraphViewport({
               key={node.id}
               node={node}
               onMove={(id, dx, dy) => {onNodeMove(id, dx / zoom, dy / zoom)}}
-            />
+            >
+              {renderNode?.(node)}
+            </GraphNode>
           ))}
         </div>
 
