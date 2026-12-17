@@ -51,9 +51,6 @@ import { getRelationTypes } from './repositories/relation.types.repository';
 (window as any).getRelationTypes = getRelationTypes;
 
 //GROUPS
-
-
-//RELATION TYPES
 import { createGroup } from './repositories/groups.repository';
 import { updateGroup } from './repositories/groups.repository';
 import { deleteGroup } from './repositories/groups.repository';
@@ -63,3 +60,14 @@ import { getGroups } from './repositories/groups.repository';
 (window as any).updateGroup = updateGroup;
 (window as any).deleteGroup = deleteGroup;
 (window as any).getGroups = getGroups;
+
+//PERSONTOGROPRELATIONS
+import { createPersonToGroupRelation } from './repositories/person.group.repository';
+import { updatePersonToGroupRelation } from './repositories/person.group.repository';
+import { deletePersonToGroupRelation } from './repositories/person.group.repository';
+import { getPersonToGroupRelations } from './repositories/person.group.repository';
+
+(window as any).createPersonToGroupRelation = createPersonToGroupRelation;
+(window as any).updatePersonToGroupRelation = updatePersonToGroupRelation;
+(window as any).deletePersonToGroupRelation = deletePersonToGroupRelation;
+(window as any).getPersonToGroupRelations = getPersonToGroupRelations;

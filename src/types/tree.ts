@@ -2,12 +2,12 @@ export const ALLOWED_SEX_VALUES = ['male', 'female', 'other', null] as const;
 export interface Person {
     id: number;
     name: string;
-    surname?: string | null;
-    birthSurname?: string | null;
-    birthDate?: string | null;
-    deathDate?: string | null;
-    sex?: (typeof ALLOWED_SEX_VALUES)[number];
-    photoId?: number | null;
+    surname: string | null;
+    birthSurname: string | null;
+    birthDate: string | null;
+    deathDate: string | null;
+    sex: (typeof ALLOWED_SEX_VALUES)[number];
+    photoId: number | null;
 }
 
 export interface Note {
@@ -52,7 +52,12 @@ export interface Group {
     color: string;
 }
 
-
+export interface PersonToGroupRelation {
+    id: number;
+    personId: number;
+    groupId: number;
+    status: string | null;
+} 
 
 
 export interface TreeData {
