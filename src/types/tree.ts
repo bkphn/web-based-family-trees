@@ -58,6 +58,13 @@ export interface PersonToGroupRelation {
     groupId: number;
     status: string | null;
 } 
+export interface PersonPhoto {
+    id: number;
+    photoId: number;
+    personId: number;
+    description: string | null;
+    pinned: boolean;
+}
 
 
 export interface TreeData {
