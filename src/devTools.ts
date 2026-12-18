@@ -82,3 +82,15 @@ import { getPersonPhotoRelations } from './repositories/person.photo.relation.re
 (window as any).updatePersonPhotoRelation = updatePersonPhotoRelation;
 (window as any).deletePersonPhotoRelation = deletePersonPhotoRelation;
 (window as any).getPersonPhotoRelations = getPersonPhotoRelations;
+
+
+//PHOTOS
+import { createPhoto } from './repositories/photos.repository';
+import { updatePhoto } from './repositories/photos.repository';
+import { deletePhoto } from './repositories/photos.repository';
+import { getPhoto } from './repositories/photos.repository';
+
+(window as any).createPhoto = createPhoto;
+(window as any).updatePhoto = updatePhoto;
+(window as any).deletePhoto = deletePhoto;
+(window as any).getPhoto = getPhoto;

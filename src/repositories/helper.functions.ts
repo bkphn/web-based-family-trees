@@ -3,7 +3,7 @@ import type { Database } from 'sql.js';
 import type { QueryExecResult } from 'sql.js'
 
 
-type AllowedSQLTables = 'notatki' | 'osoby' | "pozycje_osob" | 'relacje' | 'typy_relacji' | 'grupy' | 'os_grupa' | 'os_zdj';
+type AllowedSQLTables = 'notatki' | 'osoby' | "pozycje_osob" | 'relacje' | 'typy_relacji' | 'grupy' | 'os_grupa' | 'os_zdj' | 'zdjecia';
 type AllowedSQLIdColumn = 'id' | 'id_osoby';
 
 

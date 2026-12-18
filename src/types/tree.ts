@@ -58,7 +58,7 @@ export interface PersonToGroupRelation {
     groupId: number;
     status: string | null;
 } 
-export interface PersonPhoto {
+export interface PersonPhotoRelation {
     id: number;
     photoId: number;
     personId: number;
@@ -66,6 +66,12 @@ export interface PersonPhoto {
     pinned: boolean;
 }
 
+export interface Photo {
+    id: number;
+    name: string;
+    mime: `image/${string}` | null;
+    file: Uint8Array; 
+}
 
 export interface TreeData {
     persons: Person[];

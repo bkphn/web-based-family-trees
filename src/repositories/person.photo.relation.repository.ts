@@ -1,4 +1,4 @@
-import type { PersonPhoto} from "../types/tree.ts"
+import type { PersonPhotoRelation} from "../types/tree.ts"
 
 import { getDataBase, saveDatabase } from "../db/db.ts";
 import { checkChangeCount, checkText, checkIfDataEmpty, checkId, checkBoolean } from "./validation.functions.ts";
@@ -12,7 +12,7 @@ const COLUMN_MAP: Record<string,string> = {
 }
 
 
-export async function updatePersonPhotoRelation(id: number, data: Partial<Omit<PersonPhoto,'id'>>): Promise<void> {
+export async function updatePersonPhotoRelation(id: number, data: Partial<Omit<PersonPhotoRelation,'id'>>): Promise<void> {
     checkIfDataEmpty(data);
 
     checkId(id,"Id",{necessary:true, allowNull : false});
@@ -44,7 +44,7 @@ export async function deletePersonPhotoRelation(id:number): Promise<void> {
     await saveDatabase();
 }
 
-export async function createPersonPhotoRelation(data: Omit<PersonPhoto,'id'>): Promise<number> {
+export async function createPersonPhotoRelation(data: Omit<PersonPhotoRelation,'id'>): Promise<number> {
     checkIfDataEmpty(data);
 
     checkId(data.photoId,"photoId",{necessary:true,allowNull:false});
@@ -63,7 +63,7 @@ export async function createPersonPhotoRelation(data: Omit<PersonPhoto,'id'>): P
     return newId;
 }
 
-export async function getPersonPhotoRelations(personId: number): Promise<PersonPhoto[]> {
+export async function getPersonPhotoRelations(personId: number): Promise<PersonPhotoRelation[]> {
     checkId(personId,"personId",{necessary:true,allowNull:false});
 
     const db = await getDataBase();
@@ -75,6 +75,6 @@ export async function getPersonPhotoRelations(personId: number): Promise<PersonP
             opis_zdj as description,
             pinned
         FROM os_zdj WHERE id_os = ?`,[personId])
-    const photos = parseSqlData<PersonPhoto>(result);
-    return photos;
+    const photoRelations = parseSqlData<PersonPhotoRelation>(result);
+    return photoRelations;
 }
