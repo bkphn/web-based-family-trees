@@ -23,7 +23,7 @@ export async function updateRelationType(id: number, data: Partial<Omit<Relation
     checkText(data.name,"name",{necessary:false, allowNull : false});
     checkColor(data.color,"color",{necessary:false, allowNull : false});
     if (data.lineStyle !== undefined) {
-        if (!ALLOWED_LINESTYLE_VALUES.includes(data.lineStyle)) throw new Error(`Pole LineStyle może przyjmować wartości ${ALLOWED_LINESTYLE_VALUES.map(String).join(',')!}`);
+        if (!ALLOWED_LINESTYLE_VALUES.includes(data.lineStyle)) throw new Error(`Pole lineStyle może przyjmować wartości ${ALLOWED_LINESTYLE_VALUES.map(String).join(',')!}`);
     }
     checkBoolean(data.directional,"directional",{necessary:false,allowNull:false});
     checkId(data.arrowId,"arrowId",{necessary:false,allowNull:false});
@@ -56,7 +56,7 @@ export async function createRelationType(data: Omit<RelationType,'id'>): Promise
 
     checkText(data.name,"name",{necessary:true, allowNull : false});
     checkColor(data.color,"color",{necessary:true, allowNull : false});
-    if (!ALLOWED_LINESTYLE_VALUES.includes(data.lineStyle)) throw new Error(`Pole LineStyle może przyjmować wartości ${ALLOWED_LINESTYLE_VALUES.map(String).join(',')!}`);
+    if (!ALLOWED_LINESTYLE_VALUES.includes(data.lineStyle)) throw new Error(`Pole lineStyle może przyjmować wartości ${ALLOWED_LINESTYLE_VALUES.map(String).join(',')!}`);
     checkBoolean(data.directional,"directional",{necessary:true,allowNull:false});
     checkId(data.arrowId,"arrowId",{necessary:true,allowNull:false});
 
