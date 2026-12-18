@@ -73,8 +73,22 @@ export interface Photo {
     file: Uint8Array; 
 }
 
+
+
+
+// TREE
+export type TreePerson = 
+Omit<Person,'photoId' | 'birthSurname'> &
+Omit<PersonPosition,'personId'> & {
+    photo: Photo | null;
+};
+
+export type TreeRelation =
+Omit<Relation,"typeId"> & {
+    type: RelationType;
+}
 export interface TreeData {
-    persons: Person[];
-    relations: Relation[];
+    persons: TreePerson[];
+    relations: TreeRelation[];
     groups: Group[];
 }
