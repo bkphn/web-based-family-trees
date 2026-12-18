@@ -73,12 +73,12 @@ import { getPersonToGroupRelations } from './repositories/person.group.repositor
 (window as any).getPersonToGroupRelations = getPersonToGroupRelations;
 
 //PERSONPHOTOS
-import { createPersonPhoto } from './repositories/person.photo.repository';
-import { updatePersonPhoto } from './repositories/person.photo.repository';
-import { deletePersonPhoto } from './repositories/person.photo.repository';
-import { getPersonPhotos } from './repositories/person.photo.repository';
+import { createPersonPhotoRelation } from './repositories/person.photo.relation.repository';
+import { updatePersonPhotoRelation } from './repositories/person.photo.relation.repository';
+import { deletePersonPhotoRelation } from './repositories/person.photo.relation.repository';
+import { getPersonPhotoRelations } from './repositories/person.photo.relation.repository';
 
-(window as any).createPersonPhoto = createPersonPhoto;
-(window as any).updatePersonPhoto = updatePersonPhoto;
-(window as any).deletePersonPhoto = deletePersonPhoto;
-(window as any).getPersonPhotos = getPersonPhotos;
+(window as any).createPersonPhotoRelation = createPersonPhotoRelation;
+(window as any).updatePersonPhotoRelation = updatePersonPhotoRelation;
+(window as any).deletePersonPhotoRelation = deletePersonPhotoRelation;
+(window as any).getPersonPhotoRelations = getPersonPhotoRelations;

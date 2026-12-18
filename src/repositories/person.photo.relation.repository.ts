@@ -12,7 +12,7 @@ const COLUMN_MAP: Record<string,string> = {
 }
 
 
-export async function updatePersonPhoto(id: number, data: Partial<Omit<PersonPhoto,'id'>>): Promise<void> {
+export async function updatePersonPhotoRelation(id: number, data: Partial<Omit<PersonPhoto,'id'>>): Promise<void> {
     checkIfDataEmpty(data);
 
     checkId(id,"Id",{necessary:true, allowNull : false});
@@ -32,7 +32,7 @@ export async function updatePersonPhoto(id: number, data: Partial<Omit<PersonPho
     await saveDatabase();
 }
 
-export async function deletePersonPhoto(id:number): Promise<void> {
+export async function deletePersonPhotoRelation(id:number): Promise<void> {
     checkId(id,'id',{necessary:true,allowNull:false})
     const db = await getDataBase();
 
@@ -44,7 +44,7 @@ export async function deletePersonPhoto(id:number): Promise<void> {
     await saveDatabase();
 }
 
-export async function createPersonPhoto(data: Omit<PersonPhoto,'id'>): Promise<number> {
+export async function createPersonPhotoRelation(data: Omit<PersonPhoto,'id'>): Promise<number> {
     checkIfDataEmpty(data);
 
     checkId(data.photoId,"photoId",{necessary:true,allowNull:false});
@@ -63,7 +63,7 @@ export async function createPersonPhoto(data: Omit<PersonPhoto,'id'>): Promise<n
     return newId;
 }
 
-export async function getPersonPhotos(personId: number): Promise<PersonPhoto[]> {
+export async function getPersonPhotoRelations(personId: number): Promise<PersonPhoto[]> {
     checkId(personId,"personId",{necessary:true,allowNull:false});
 
     const db = await getDataBase();
