@@ -1,4 +1,4 @@
-import type { TreeData, TreePerson , TreeRelation, Person, Group , Relation} from '../types/tree'
+import type { TreeData, TreePerson , TreeRelation, Person, Group , Relation, TreeGroup, GroupPerson} from '../types/tree'
 
 import { getDataBase } from '../db/db'
 import { parseSqlData } from './helper.functions'
@@ -6,6 +6,7 @@ import { parseSqlData } from './helper.functions'
 import { getPersonPosition } from './personsPositions.repository'
 import { getPhoto } from './photos.repository'
 import { getRelationType } from './relation.types.repository'
+import { getPersonGroupMemberships } from './person.group.membership.repository'
 
 export async function getFullTree(): Promise<TreeData> {
     const db = await getDataBase();
@@ -69,7 +70,30 @@ export async function getFullTree(): Promise<TreeData> {
             opis_grupy as description,
             kolor as color
         FROM grupy`)
-    const groups = parseSqlData<Group>(groupsResult)
-    return {persons: treePersons, relations: treeRelations, groups: groups}
+    const rawGroups = parseSqlData<Group>(groupsResult)
+    let treeGroups: TreeGroup[] = [];
+    for (const group of rawGroups) {
+        const {id,name,description,color} = group;
+        const personGroupsMemberships = await getPersonGroupMemberships({groupId:id,db:db})
+
+        let personsInGroup: GroupPerson[] = [];
+        for (const personGroupMembership of personGroupsMemberships) {
+            const person = treePersons.find((p) => p.id === personGroupMembership.personId)
+
+            if (!person) throw new Error(`W grupie znajduje się osoba od id: ${personGroupMembership.personId}, która nie istnieje w tabeli osób!`);
+            const groupPerson: GroupPerson = {
+                person,
+                status: personGroupMembership.status
+            }
+            personsInGroup.push(groupPerson);
+        }
+
+        const treeGroup: TreeGroup = {
+            id,name,description,color,
+            persons:personsInGroup
+        }
+        treeGroups.push(treeGroup)
+    }
+    return {persons: treePersons, relations: treeRelations, groups: treeGroups}
 }
 
