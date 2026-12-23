@@ -83,10 +83,17 @@ Omit<PersonPosition,'personId'> & {
     photo: Photo | null;
 };
 
+
+export interface Arrow {
+    id: number;
+    name: Text;
+}
 export type TreeRelation =
 Omit<Relation,"typeId"> & {
     type: RelationType;
+    arrow: Arrow;
 }
+
 
 export type TreeGroup = 
 Group & {
@@ -100,4 +107,19 @@ export interface TreeData {
     persons: TreePerson[];
     relations: TreeRelation[];
     groups: TreeGroup[];
+}
+
+
+
+// Person Details
+export type PersonPhoto = 
+Photo & Pick<PersonPhotoRelation,'description' | 'pinned'> & {
+    personPhotoRelationId: PersonPhotoRelation['id'];
+};
+
+export type PersonDetails = 
+Omit<Person,'photoId'> & 
+{
+    notes : Note[]
+    photos: PersonPhoto[]
 }

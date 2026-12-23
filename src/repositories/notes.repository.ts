@@ -1,5 +1,5 @@
 import type { Note } from "../types/tree.ts"
-
+import type { Database } from "sql.js";
 import { getDataBase, saveDatabase } from "../db/db.ts";
 import { checkBoolean, checkChangeCount, checkText, checkIfDataEmpty, checkId } from "./validation.functions.ts";
 import { buildInsertSQLPromptFromData, buildUpdateSQLPromptFromData } from "./helper.functions.ts";
@@ -58,15 +58,34 @@ export async function createNote(data: Omit<Note,'id'>): Promise<number> {
     return newId;
 }
 
-export async function getNotes(): Promise<Note[]> {
-    const db = await getDataBase();
-    const result = db.exec(`
+type GetNotesOptions = {
+    personId?: number;
+    db?: Database | null;
+};
+
+export async function getNotes({personId, db = null}: GetNotesOptions = {}): Promise<Note[]> {
+    if (personId !== undefined) {
+        checkId(personId,'personId',{necessary:true,allowNull:false});
+        if (!db) db = await getDataBase();
+        const result = db.exec(`
+        SELECT
+            id,
+            tresc_notatki as text,
+            id_os as personId,
+            pinned
+        FROM notatki WHERE id_os = ?`,[personId])
+        const notes = parseSqlData<Note>(result);
+        return notes;
+    } else {
+        if (!db) db = await getDataBase();
+        const result = db.exec(`
         SELECT
             id,
             tresc_notatki as text,
             id_os as personId,
             pinned
         FROM notatki`)
-    const notes = parseSqlData<Note>(result);
-    return notes;
+        const notes = parseSqlData<Note>(result);
+        return notes;
+    }
 }

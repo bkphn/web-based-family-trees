@@ -1,10 +1,14 @@
-import type { Person } from '../types/tree'
+import type { Person, PersonDetails, PersonPhoto } from '../types/tree'
 import { ALLOWED_SEX_VALUES } from '../types/tree';
 
 import { getDataBase, saveDatabase } from "../db/db.ts";
 import {  checkChangeCount, checkText, checkIfDataEmpty, checkId, checkDate } from "./validation.functions.ts";
-import { buildInsertSQLPromptFromData, buildUpdateSQLPromptFromData } from "./helper.functions.ts";
+import { buildInsertSQLPromptFromData, buildUpdateSQLPromptFromData, parseSqlData } from "./helper.functions.ts";
 import { getLastInsertRowId } from "./helper.functions.ts";
+import { getNotes } from './notes.repository.ts';
+import {  getPhotosFromPersonId } from './photos.repository.ts';
+
+
 
 
 const COLUMN_MAP: Record<string, string> = {
@@ -81,3 +85,37 @@ export async function createPerson(data: Omit<Person,'id'>): Promise<number> {
     
 }
 
+
+
+export async function getPersonInDetails(id: number): Promise<PersonDetails> {
+    checkId(id,'id',{necessary:true,allowNull:false});
+    const db = await getDataBase();
+    const personResult = db.exec(`
+        SELECT 
+            id,
+            imie as name,
+            nazwisko_rodowe as birthSurname,
+            nazwisko as surname,
+            data_start as birthDate,
+            data_stop as deathDate,
+            id_zdj as photoId,
+            plec as sex
+        FROM osoby WHERE id = ?`,[id])
+    const rawPerson = parseSqlData<Person>(personResult)[0]
+    if (!rawPerson) throw new Error("Nie znaleziono osoby o danych id!")
+
+    const {name,birthSurname,surname,birthDate,deathDate,sex} = rawPerson;
+    
+    const notes = await getNotes({personId:id,db:db});
+
+    const photos:PersonPhoto[] = await getPhotosFromPersonId(id,db);
+
+    const person: PersonDetails = {
+        id,name,birthSurname,surname,birthDate,deathDate,sex,
+        notes,
+        photos,
+    }
+
+    return person;
+
+}
