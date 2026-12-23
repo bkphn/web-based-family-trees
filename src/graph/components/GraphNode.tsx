@@ -1,18 +1,22 @@
+
 import { useRef, type PointerEvent, type ReactNode } from 'react'
 import type { GraphNodeData } from '../types'
 
 type GraphNodeProps = {
   node: GraphNodeData
   onMove: (id: string, dx: number, dy: number) => void
+  onDragEnd?: (id: string) => void
   children?: ReactNode
 }
 
 export default function GraphNode({
   node,
   onMove,
+  onDragEnd,
   children,
 }: GraphNodeProps) {
   const previousPointer = useRef<{ x: number; y: number } | null>(null)
+  const hasMoved = useRef(false)
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return
@@ -24,6 +28,8 @@ export default function GraphNode({
       y: event.clientY,
     }
 
+    hasMoved.current = false
+
     event.currentTarget.setPointerCapture(event.pointerId)
   }
 
@@ -34,6 +40,10 @@ export default function GraphNode({
     const dx = event.clientX - previousPointer.current.x
     const dy = event.clientY - previousPointer.current.y
 
+    if (dx !== 0 || dy !== 0) {
+      hasMoved.current = true
+    }
+
     previousPointer.current = {
       x: event.clientX,
       y: event.clientY,
@@ -43,15 +53,23 @@ export default function GraphNode({
   }
 
   const handlePointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    const moved = hasMoved.current
+
     previousPointer.current = null
+    hasMoved.current = false
 
     if (event.currentTarget.hasPointerCapture(event.pointerId)) {
       event.currentTarget.releasePointerCapture(event.pointerId)
+    }
+
+    if (moved) {
+      onDragEnd?.(node.id)
     }
   }
 
   const handlePointerCancel = () => {
     previousPointer.current = null
+    hasMoved.current = false
   }
 
   return (

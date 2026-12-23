@@ -10,6 +10,7 @@ type GraphViewportProps = {
   edges: GraphEdgeData[]
   onNodeMove: (id: string, dx: number, dy: number) => void
   renderNode?: (node: GraphNodeData) => ReactNode
+  onNodeDragEnd?: (id: string) => void
 }
 
 export default function GraphViewport({
@@ -17,6 +18,7 @@ export default function GraphViewport({
   edges,
   onNodeMove,
   renderNode,
+  onNodeDragEnd,
 }: GraphViewportProps) {
 
   const [offset, setOffset] = useState({ x: 80, y: 40 })
@@ -178,6 +180,7 @@ export default function GraphViewport({
               key={node.id}
               node={node}
               onMove={(id, dx, dy) => {onNodeMove(id, dx / zoom, dy / zoom)}}
+              onDragEnd={onNodeDragEnd}
             >
               {renderNode?.(node)}
             </GraphNode>
