@@ -1,9 +1,12 @@
-import type { TreeData } from '../types/tree'
-import type { Person } from '../types/tree'
-import type { Relation } from '../types/tree'
-import type { Group } from '../types/tree'
+import type { TreeData, TreePerson , TreeRelation, Person, Group , Relation, TreeGroup, GroupPerson} from '../types/tree'
+
 import { getDataBase } from '../db/db'
 import { parseSqlData } from './helper.functions'
+
+import { getPersonPosition } from './personsPositions.repository'
+import { getPhoto } from './photos.repository'
+import { getRelationType } from './relation.types.repository'
+import { getPersonGroupMemberships } from './person.group.membership.repository'
 
 export async function getFullTree(): Promise<TreeData> {
     const db = await getDataBase();
@@ -20,8 +23,22 @@ export async function getFullTree(): Promise<TreeData> {
             id_zdj as photoId,
             plec as sex
         FROM osoby`)
-    let persons = parseSqlData<Person>(personsResult)
+    const rawPersons = parseSqlData<Person>(personsResult)
+    let treePersons : TreePerson[] = [];
+    for (const person of rawPersons) {
 
+        const {id, name, surname, birthDate, deathDate, sex} = person;
+        const {x,y,pinned} = await getPersonPosition(person.id,db);
+        let photo: any = null;
+        if (person.photoId) photo = await getPhoto(person.photoId,db);
+
+        const treePerson: TreePerson = {
+            id,name,surname,birthDate,deathDate,sex,
+            x,y,pinned,
+            photo
+        }
+        treePersons.push(treePerson);
+    }
     // Relations
     const relationsResult = db.exec(`
         SELECT
@@ -32,7 +49,18 @@ export async function getFullTree(): Promise<TreeData> {
             id_osoby_do as personBId,
             id_grupy_do as groupBId
         FROM relacje`)
-    let relations = parseSqlData<Relation>(relationsResult)
+    const rawRelations = parseSqlData<Relation>(relationsResult)
+    let treeRelations: TreeRelation[] = [];
+    for (const relation of rawRelations) {
+        const {id, personAId, groupAId, personBId, groupBId} = relation;
+        const type = await getRelationType(relation.typeId,db);
+
+        const treeRelation: TreeRelation = {
+            id,personAId,groupAId,personBId,groupBId,
+            type
+        }
+        treeRelations.push(treeRelation);
+    }
 
     // Groups
     const groupsResult = db.exec(`
@@ -42,7 +70,30 @@ export async function getFullTree(): Promise<TreeData> {
             opis_grupy as description,
             kolor as color
         FROM grupy`)
-    let groups = parseSqlData<Group>(groupsResult)
-    return {persons: persons, relations: relations, groups: groups}
+    const rawGroups = parseSqlData<Group>(groupsResult)
+    let treeGroups: TreeGroup[] = [];
+    for (const group of rawGroups) {
+        const {id,name,description,color} = group;
+        const personGroupsMemberships = await getPersonGroupMemberships({groupId:id,db:db})
+
+        let personsInGroup: GroupPerson[] = [];
+        for (const personGroupMembership of personGroupsMemberships) {
+            const person = treePersons.find((p) => p.id === personGroupMembership.personId)
+
+            if (!person) throw new Error(`W grupie znajduje się osoba od id: ${personGroupMembership.personId}, która nie istnieje w tabeli osób!`);
+            const groupPerson: GroupPerson = {
+                person,
+                status: personGroupMembership.status
+            }
+            personsInGroup.push(groupPerson);
+        }
+
+        const treeGroup: TreeGroup = {
+            id,name,description,color,
+            persons:personsInGroup
+        }
+        treeGroups.push(treeGroup)
+    }
+    return {persons: treePersons, relations: treeRelations, groups: treeGroups}
 }
 

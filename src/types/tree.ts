@@ -52,7 +52,7 @@ export interface Group {
     color: string;
 }
 
-export interface PersonToGroupRelation {
+export interface PersonGroupMembership {
     id: number;
     personId: number;
     groupId: number;
@@ -73,8 +73,31 @@ export interface Photo {
     file: Uint8Array; 
 }
 
+
+
+
+// TREE
+export type TreePerson = 
+Omit<Person,'photoId' | 'birthSurname'> &
+Omit<PersonPosition,'personId'> & {
+    photo: Photo | null;
+};
+
+export type TreeRelation =
+Omit<Relation,"typeId"> & {
+    type: RelationType;
+}
+
+export type TreeGroup = 
+Group & {
+    persons: GroupPerson[];
+}
+export type GroupPerson =
+Pick<PersonGroupMembership,'status'> &{
+    person: TreePerson;
+}
 export interface TreeData {
-    persons: Person[];
-    relations: Relation[];
-    groups: Group[];
+    persons: TreePerson[];
+    relations: TreeRelation[];
+    groups: TreeGroup[];
 }

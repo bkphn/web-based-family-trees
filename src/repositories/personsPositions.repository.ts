@@ -4,6 +4,7 @@ import { getDataBase, saveDatabase } from "../db/db.ts";
 import { checkBoolean, checkChangeCount, checkIfDataEmpty, checkId, checkNumber } from "./validation.functions.ts";
 import { buildUpdateSQLPromptFromData } from "./helper.functions.ts";
 import { parseSqlData } from "./helper.functions.ts";
+import type { Database } from "sql.js";
 
 const COLUMN_MAP: Record<string,string> = {
     x: "x",
@@ -29,9 +30,9 @@ export async function updatePersonPosition(personId: number, data: Partial<Omit<
     await saveDatabase();
 }
 
-export async function getPersonPosition(personId: number): Promise<PersonPosition> {
+export async function getPersonPosition(personId: number,db: Database | null = null): Promise<PersonPosition> {
     checkId(personId,"personId",{necessary:true,allowNull:false});
-    const db = await getDataBase();
+    if (!db) db = await getDataBase();
     const result = db.exec(`
         SELECT
             id_osoby as personId,

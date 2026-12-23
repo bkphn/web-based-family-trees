@@ -5,6 +5,7 @@ import { getDataBase, saveDatabase } from "../db/db.ts";
 import { checkBoolean, checkChangeCount, checkText, checkIfDataEmpty, checkId, checkColor } from "./validation.functions.ts";
 import { buildInsertSQLPromptFromData, buildUpdateSQLPromptFromData } from "./helper.functions.ts";
 import { getLastInsertRowId, parseSqlData } from "./helper.functions.ts";
+import type { Database } from "sql.js";
 
 
 const COLUMN_MAP: Record<string,string> = {
@@ -85,4 +86,19 @@ export async function getRelationTypes(): Promise<RelationType[]> {
         FROM typy_relacji`) 
     const relationTypes = parseSqlData<RelationType>(result);
     return relationTypes;
+}
+
+export async function getRelationType(id:number, db:Database | null = null): Promise<RelationType> {
+    if (!db) db = await getDataBase();
+    const result = db.exec(`
+        SELECT
+            id,
+            nazwa as name,
+            kolor as color,
+            styl_linii as lineStyle,
+            kierunkowa as directional,
+            id_strzalki as arrowId
+        FROM typy_relacji WHERE id = ?`, [id]) 
+    const relationType = parseSqlData<RelationType>(result)[0];
+    return relationType;
 }

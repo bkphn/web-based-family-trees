@@ -4,6 +4,7 @@ import { getDataBase, saveDatabase } from "../db/db.ts";
 import { checkChangeCount, checkText, checkIfDataEmpty, checkId } from "./validation.functions.ts";
 import { buildInsertSQLPromptFromData, buildUpdateSQLPromptFromData } from "./helper.functions.ts";
 import { getLastInsertRowId, parseSqlData } from "./helper.functions.ts";
+import type { Database } from "sql.js";
 const COLUMN_MAP: Record<string,string> = {
     name: "nazwa_zdj",
     mime: "mime",
@@ -72,10 +73,9 @@ export async function createPhoto(data: Omit<Photo,'id'>): Promise<number> {
     return newId;
 }
 
-export async function getPhoto(Id: number): Promise<Photo[]> {
+export async function getPhoto(Id: number,db: Database | null = null): Promise<Photo[]> {
     checkId(Id,"Id",{necessary:true,allowNull:false});
-
-    const db = await getDataBase();
+    if (!db) db = await getDataBase();
     const result = db.exec(`
         SELECT
             id,
