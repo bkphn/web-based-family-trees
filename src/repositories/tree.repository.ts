@@ -1,66 +1,107 @@
-import type { TreeData, TreePerson , TreeRelation, Person, Group , Relation, TreeGroup, GroupPerson} from '../types/tree'
+import type { TreeData, TreePerson , TreeRelation, Person, Group , Relation, TreeGroup, GroupPerson, PersonPosition, Photo, RelationType, Arrow} from '../types/tree'
 
 import { getDataBase } from '../db/db'
 import { parseSqlData } from './helper.functions'
 
-import { getPersonPosition } from './personsPositions.repository'
-import { getPhoto } from './photos.repository'
+
 import { getRelationType } from './relation.types.repository'
 import { getPersonGroupMemberships } from './person.group.membership.repository'
 
+
+type RawTreePersonRow = Omit<Person, 'photoId' | 'birthSurname'> &
+    Omit<PersonPosition, 'personId'> & {
+        photoId: Photo['id'] | null;
+        photoName: Photo['name'] | null;
+        photoMime: Photo['mime'] | null;
+        photoFile: Photo['file'] | null;
+    };
+
+
+type RawRelationRow = Omit<Relation,"typeId"> & 
+    {
+        typeId: RelationType['id'];
+        typeName: RelationType['name'];
+        typeColor: RelationType['color'];
+        typeLineStyle: RelationType['lineStyle'];
+        typeDirectional: RelationType['directional'];
+        typeArrowId: RelationType['arrowId'];
+
+        arrowId: Arrow['id'];
+        arrowName: Arrow['name'];
+    };
 export async function getFullTree(): Promise<TreeData> {
     const db = await getDataBase();
 
     // Persons
     const personsResult = db.exec(`
         SELECT 
-            id,
-            imie as name,
-            nazwisko_rodowe as birthSurname,
-            nazwisko as surname,
-            data_start as birthDate,
-            data_stop as deathDate,
-            id_zdj as photoId,
-            plec as sex
-        FROM osoby`)
-    const rawPersons = parseSqlData<Person>(personsResult)
-    let treePersons : TreePerson[] = [];
-    for (const person of rawPersons) {
+            o.id,
+            o.imie as name,
+            o.nazwisko as surname,
+            o.data_start as birthDate,
+            o.data_stop as deathDate,
+            o.plec as sex,
 
-        const {id, name, surname, birthDate, deathDate, sex} = person;
-        const {x,y,pinned} = await getPersonPosition(person.id,db);
-        let photo: any = null;
-        if (person.photoId) photo = await getPhoto(person.photoId,db);
+            p.x,
+            p.y,
+            p.pinned,
 
-        const treePerson: TreePerson = {
-            id,name,surname,birthDate,deathDate,sex,
-            x,y,pinned,
-            photo
-        }
-        treePersons.push(treePerson);
-    }
+            z.id as photoId,
+            z.nazwa_zdj as photoName,
+            z.mime as photoMime,
+            z.plik as photoFile
+        FROM osoby o
+        INNER JOIN pozycje_osob p ON o.id = p.id_osoby
+        LEFT JOIN zdjecia z ON o.id_zdj = z.id`)
+    const rawPersons = parseSqlData<RawTreePersonRow>(personsResult)
+    const treePersons: TreePerson[] = rawPersons.map((row) => {
+        const {photoId,photoName,photoMime,photoFile, ...rest} = row;
+        return {
+            ...rest,
+            photo : photoId !== null ? {id: photoId, name: photoName, mime: photoMime, file: photoFile} as Photo : null
+        };
+    });
+
     // Relations
     const relationsResult = db.exec(`
         SELECT
-            id,
-            id_typu as typeId,
-            id_osoby_od as personAId,
-            id_grupy_od as groupAId,
-            id_osoby_do as personBId,
-            id_grupy_do as groupBId
-        FROM relacje`)
-    const rawRelations = parseSqlData<Relation>(relationsResult)
-    let treeRelations: TreeRelation[] = [];
-    for (const relation of rawRelations) {
-        const {id, personAId, groupAId, personBId, groupBId} = relation;
-        const type = await getRelationType(relation.typeId,db);
+            r.id,
+            r.id_osoby_od as personAId,
+            r.id_grupy_od as groupAId,
+            r.id_osoby_do as personBId,
+            r.id_grupy_do as groupBId,
 
-        const treeRelation: TreeRelation = {
-            id,personAId,groupAId,personBId,groupBId,
-            type
-        }
-        treeRelations.push(treeRelation);
-    }
+            t.id as typeId,
+            t.nazwa as typeName,
+            t.kolor as typeColor,
+            t.styl_linii as typeLineStyle,
+            t.kierunkowa as typeDirectional,
+            t.id_strzalki as typeArrowId,
+
+            s.id as arrowId,
+            s.nazwa as arrowName
+        FROM relacje r 
+        INNER JOIN typy_relacji t ON r.id_typu = t.id
+        INNER JOIN strzalki s ON t.id_strzalki = s.id`)
+    const rawRelations = parseSqlData<RawRelationRow>(relationsResult)
+    const treeRelations: TreeRelation[] = rawRelations.map((row) => {
+        const {typeId, typeName, typeColor, typeLineStyle, typeDirectional, typeArrowId, arrowId, arrowName, ...rest} = row;
+        return {
+            ...rest,
+            type: {
+                id:typeId,
+                name:typeName,
+                color:typeColor,
+                lineStyle:typeLineStyle,
+                directional:typeDirectional,
+                arrowId:typeArrowId
+            } as RelationType,
+            arrow: {
+                id: arrowId,
+                name: arrowName
+            } as Arrow
+        };
+    });
 
     // Groups
     const groupsResult = db.exec(`

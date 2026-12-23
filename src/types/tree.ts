@@ -83,10 +83,17 @@ Omit<PersonPosition,'personId'> & {
     photo: Photo | null;
 };
 
+
+export interface Arrow {
+    id: number;
+    name: Text;
+}
 export type TreeRelation =
 Omit<Relation,"typeId"> & {
     type: RelationType;
+    arrow: Arrow;
 }
+
 
 export type TreeGroup = 
 Group & {
