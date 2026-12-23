@@ -101,3 +101,18 @@ export interface TreeData {
     relations: TreeRelation[];
     groups: TreeGroup[];
 }
+
+
+
+// Person Details
+export type PersonPhoto = 
+Photo & Pick<PersonPhotoRelation,'description' | 'pinned'> & {
+    personPhotoRelationId: PersonPhotoRelation['id'];
+};
+
+export type PersonDetails = 
+Omit<Person,'photoId'> & 
+{
+    notes : Note[]
+    photos: PersonPhoto[]
+}

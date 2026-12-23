@@ -67,10 +67,10 @@ import { updatePersonGroupMembership } from './repositories/person.group.members
 import { deletePersonGroupMembership } from './repositories/person.group.membership.repository';
 import { getPersonGroupMemberships } from './repositories/person.group.membership.repository';
 
-(window as any).createPersonToGroupRelation = createPersonGroupMembership;
-(window as any).updatePersonToGroupRelation = updatePersonGroupMembership;
-(window as any).deletePersonToGroupRelation = deletePersonGroupMembership;
-(window as any).getPersonToGroupRelations = getPersonGroupMemberships;
+(window as any).createPersonGroupMembership = createPersonGroupMembership;
+(window as any).updatePersonGroupMembership = updatePersonGroupMembership;
+(window as any).deletePersonGroupMembership = deletePersonGroupMembership;
+(window as any).getPersonGroupMemberships = getPersonGroupMemberships;
 
 //PERSONPHOTOS
 import { createPersonPhotoRelation } from './repositories/person.photo.relation.repository';
@@ -94,3 +94,8 @@ import { getPhoto } from './repositories/photos.repository';
 (window as any).updatePhoto = updatePhoto;
 (window as any).deletePhoto = deletePhoto;
 (window as any).getPhoto = getPhoto;
+
+
+//PERSONDETAILS
+import { getPersonInDetails } from './repositories/person.repository';
+(window as any).getPersonInDetails = getPersonInDetails;
