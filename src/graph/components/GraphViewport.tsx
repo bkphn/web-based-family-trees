@@ -2,7 +2,7 @@ import GraphWorld from './GraphWorld'
 import GraphNode from './GraphNode'
 import GraphEdge from './GraphEdge'
 import type { GraphNodeData, GraphEdgeData } from '../types'
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode, type MouseEvent} from 'react'
 import './GraphViewport.css'
 
 type GraphViewportProps = {
@@ -11,6 +11,7 @@ type GraphViewportProps = {
   onNodeMove: (id: string, dx: number, dy: number) => void
   renderNode?: (node: GraphNodeData) => ReactNode
   onNodeDragEnd?: (id: string) => void
+  onCanvasContextMenu?: (position: {x: number, y: number, clientX: number, clientY: number}) => void
 }
 
 export default function GraphViewport({
@@ -19,6 +20,7 @@ export default function GraphViewport({
   onNodeMove,
   renderNode,
   onNodeDragEnd,
+  onCanvasContextMenu
 }: GraphViewportProps) {
 
   const [offset, setOffset] = useState({ x: 80, y: 40 })
@@ -29,6 +31,26 @@ export default function GraphViewport({
     x: number
     y: number
   } | null>(null)
+
+  const handleContextMenu = (event: MouseEvent<HTMLDivElement>) => {
+    event.preventDefault()
+
+    if ((event.target as Element).closest('[data-graph-node]')) {
+      return
+    }
+
+    const rect = event.currentTarget.getBoundingClientRect()
+
+    const screenX = event.clientX - rect.left
+    const screenY = event.clientY - rect.top
+
+    onCanvasContextMenu?.({
+      x: (screenX - offset.x) / zoom,
+      y: (screenY - offset.y) / zoom,
+      clientX: event.clientX,
+      clientY: event.clientY,
+    })
+  }
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return
@@ -143,7 +165,8 @@ export default function GraphViewport({
          onPointerMove={handlePointerMove}
          onPointerUp={handlePointerUp}
          onPointerCancel={handlePointerCancel} 
- 
+         onContextMenu={handleContextMenu}
+
          style={{backgroundPosition: `${offset.x}px ${offset.y}px`,
                  backgroundSize: `${20 * zoom}px ${20 * zoom}px`}}
         >

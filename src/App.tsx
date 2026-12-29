@@ -1,28 +1,44 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
+
+import DraftPersonNode from './features/genealogy/components/DraftPersonNode'
+import { createPersonAtPosition } from './features/genealogy/services/createPersonAtPosition'
 import AppLayout from './app/AppLayout'
 import GraphViewport from './graph/components/GraphViewport'
 import type { GraphNodeData, GraphEdgeData } from './graph/types'
 import PersonNode from './features/genealogy/components/PersonNode'
+import CanvasContextMenu from './features/genealogy/components/CanvasContextMenu'
 import { personToGraphNode } from './features/genealogy/adapters/personToGraphNode'
 import { loadPersonPhotoUrls } from './features/genealogy/utils/loadPersonPhotoUrls'
 
 import { getDataBase } from './db/db'
 import { getFullTree } from './repositories/tree.repository'
-import {
-  getPersonPosition,
-  updatePersonPosition,
-} from './repositories/personsPositions.repository'
-import type { TreeData } from './types/tree'
+import { updatePersonPosition } from './repositories/personsPositions.repository'
+import type { TreeData, TreePerson } from './types/tree'
 
 import './App.css'
 import './devTools'
+
+const DRAFT_PERSON_PREFIX = '__draft_person__'
+
+const isDraftPerson = (id: string): boolean =>
+  id.startsWith(DRAFT_PERSON_PREFIX)
+
+type CanvasMenuPosition = {
+  x: number
+  y: number
+  clientX: number
+  clientY: number
+}
 
 export default function App() {
   const [status, setStatus] = useState('Trwa uruchamianie silnika SQLite...')
   const [tree, setTree] = useState<TreeData | null>(null)
   const [nodes, setNodes] = useState<GraphNodeData[]>([])
   const [photoUrls, setPhotoUrls] = useState<Record<string, string>>({})
+  const [canvasMenu, setCanvasMenu] = useState<CanvasMenuPosition | null>(null)
+  const [draftNodes, setDraftNodes] = useState<GraphNodeData[]>([])
+  const nextDraftId = useRef(0)
 
   useEffect(() => {
     let isMounted = true
@@ -35,32 +51,14 @@ export default function App() {
 
         setStatus('Baza uruchomiła się prawidłowo')
 
-        // Pobieramy istniejące dane. Nie uruchamiamy loadSampleData(),
-        // ponieważ usuwa ono poprzednie rekordy i zapisane pozycje.
         const data = await getFullTree()
         if (!isMounted) return
+
         setTree(data)
+        setNodes(data.persons.map(personToGraphNode))
 
-        // Łączymy osoby ze współrzędnymi zapisanymi w SQLite.
-        const nodeCandidates = await Promise.all(
-          data.persons.map(async (person) => {
-            const position = await getPersonPosition(person.id)
-
-            if (!position) {
-              console.warn(`Brak pozycji dla osoby o ID ${person.id}`)
-              return null
-            }
-
-            return personToGraphNode(person, position)
-          }),
-        )
-
-        if (!isMounted) return
-        const loadedNodes = nodeCandidates.filter((node) => node !== null)
-        setNodes(loadedNodes)
-
-        // Pobieramy zdjęcia główne wszystkich osób z SQLite.
-        const urls = await loadPersonPhotoUrls(data.persons)
+        // TreePerson zawiera już zdjęcie główne i pozycję osoby.
+        const urls = loadPersonPhotoUrls(data.persons)
         const newUrls = Object.values(urls)
 
         if (!isMounted) {
@@ -107,16 +105,22 @@ export default function App() {
   )
 
   const handleNodeMove = (id: string, dx: number, dy: number) => {
-    setNodes((currentNodes) =>
-      currentNodes.map((node) =>
-        node.id === id
-          ? { ...node, x: node.x + dx, y: node.y + dy }
-          : node,
-      ),
-    )
+    const moveNode = (node: GraphNodeData): GraphNodeData =>
+      node.id === id
+        ? { ...node, x: node.x + dx, y: node.y + dy }
+        : node
+
+    if (isDraftPerson(id)) {
+      setDraftNodes((current) => current.map(moveNode))
+      return
+    }
+
+    setNodes((current) => current.map(moveNode))
   }
 
   const handleNodeDragEnd = async (id: string) => {
+    if (isDraftPerson(id)) return
+
     const node = nodes.find((candidate) => candidate.id === id)
     if (!node) return
 
@@ -130,32 +134,117 @@ export default function App() {
     }
   }
 
-  // Tymczasowo zachowujemy przełącznik i ekran diagnostyczny zespołu.
+  const visibleNodes: GraphNodeData[] = [...nodes, ...draftNodes]
+
+  const handleSaveDraft = async (id: string, name: string) => {
+    const draft = draftNodes.find((node) => node.id === id)
+
+    if (!draft) {
+      throw new Error('Nie znaleziono nowej osoby.')
+    }
+
+    if (!tree) {
+      throw new Error('Dane drzewa nie zostały jeszcze wczytane.')
+    }
+
+    const newId = await createPersonAtPosition(name, {
+      x: draft.x,
+      y: draft.y,
+    })
+
+    const newPerson: TreePerson = {
+      id: newId,
+      name,
+      surname: null,
+      birthDate: null,
+      deathDate: null,
+      sex: null,
+      x: draft.x,
+      y: draft.y,
+      pinned: false,
+      photo: null,
+    }
+
+  setTree((current) =>
+    current
+      ? {
+          ...current,
+          persons: [...current.persons, newPerson],
+        }
+      : current
+  )
+
+  setNodes((current) => [
+    ...current,
+    personToGraphNode(newPerson),
+  ])
+
+  setDraftNodes((current) =>
+    current.filter((node) => node.id !== id)
+  )
+}
+
   const showGraphViewport = true
 
   return (
     <AppLayout>
       {showGraphViewport ? (
-        <GraphViewport
-          nodes={nodes}
-          edges={graphEdges}
-          onNodeMove={handleNodeMove}
-          onNodeDragEnd={handleNodeDragEnd}
-          renderNode={(node) => {
-            const person = tree?.persons.find(
-              (candidate) => String(candidate.id) === node.id,
-            )
+        <>
+          <GraphViewport
+            nodes={visibleNodes}
+            edges={graphEdges}
+            onNodeMove={handleNodeMove}
+            onNodeDragEnd={handleNodeDragEnd}
+            onCanvasContextMenu={(position) => setCanvasMenu(position)}
+            renderNode={(node) => {
+              
+            if (isDraftPerson(node.id)) {
+              return (
+                <DraftPersonNode
+                  onSave={(name) => handleSaveDraft(node.id, name)}
+                  onCancel={() => {
+                    setDraftNodes((current) =>
+                      current.filter((draft) => draft.id !== node.id)
+                    )
+                  }}
+                />
+              )
+            }
 
-            return (
-              <PersonNode
-                name={node.label}
-                photoUrl={photoUrls[node.id]}
-                startDate={person?.birthDate ?? undefined}
-                endDate={person?.deathDate ?? undefined}
-              />
-            )
-          }}
-        />
+              const person = tree?.persons.find(
+                (candidate) => String(candidate.id) === node.id,
+              )
+
+              return (
+                <PersonNode
+                  name={node.label}
+                  photoUrl={photoUrls[node.id]}
+                  startDate={person?.birthDate ?? undefined}
+                  endDate={person?.deathDate ?? undefined}
+                />
+              )
+            }}
+          />
+
+          {canvasMenu && (
+            <CanvasContextMenu
+              x={canvasMenu.clientX}
+              y={canvasMenu.clientY}
+              onClose={() => setCanvasMenu(null)}
+              onAddPerson={() => {
+                const newNode: GraphNodeData = {
+                  id: `${DRAFT_PERSON_PREFIX}${nextDraftId.current++}`,
+                  label: '',
+                  x: canvasMenu.x,
+                  y: canvasMenu.y,
+                }
+
+                setDraftNodes((current) => [...current, newNode])
+                setCanvasMenu(null)
+              }}
+            />
+          )}
+        </>
       ) : (
         <div style={{ padding: '2rem', fontFamily: 'sans-serif' }}>
           <h1>Multimedialne Drzewa Genealogiczne</h1>
@@ -188,7 +277,7 @@ export default function App() {
                 <ul>
                   {tree.relations.map((relation) => (
                     <li key={relation.id}>
-                      #{relation.personAId} {relation.groupAId} &rarr; #{relation.personBId} {relation.groupBId} (typ relacji: {relation.typeId})
+                      #{relation.personAId} {relation.groupAId} &rarr; #{relation.personBId} {relation.groupBId} (typ relacji: {relation.type.id})
                     </li>
                   ))}
                 </ul>

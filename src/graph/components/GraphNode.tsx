@@ -84,6 +84,7 @@ export default function GraphNode({
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerCancel}
+      data-graph-node="true"
     >
       {children ?? node.label}
     </div>

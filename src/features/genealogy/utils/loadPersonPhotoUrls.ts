@@ -1,21 +1,16 @@
-
-import type { Person } from '../../../types/tree'
-import { getPhoto } from '../../../repositories/photos.repository'
+import type { TreePerson } from '../../../types/tree'
 import { photoToObjectUrl } from './photoToObjectUrl'
 
-export async function loadPersonPhotoUrls(
-  persons: Person[]
-): Promise<Record<string, string>> {
+export function loadPersonPhotoUrls(
+  persons: TreePerson[]
+): Record<string, string> {
   const urls: Record<string, string> = {}
 
   try {
     for (const person of persons) {
-      if (person.photoId === null) continue
+      if (!person.photo) continue
 
-      const photos = await getPhoto(person.photoId)
-      const photo = photos[0]
-
-      urls[String(person.id)] = photoToObjectUrl(photo)
+      urls[String(person.id)] = photoToObjectUrl(person.photo)
     }
 
     return urls

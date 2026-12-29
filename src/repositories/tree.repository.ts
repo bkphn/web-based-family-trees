@@ -1,4 +1,4 @@
-import type { TreeData, TreePerson , TreeRelation, Person, Group , Relation, TreeGroup, GroupPerson} from '../types/tree'
+import type { TreeData, TreePerson , TreeRelation, Person, Group , Relation, TreeGroup, GroupPerson,  Photo} from '../types/tree'
 
 import { getDataBase } from '../db/db'
 import { parseSqlData } from './helper.functions'
@@ -29,8 +29,13 @@ export async function getFullTree(): Promise<TreeData> {
 
         const {id, name, surname, birthDate, deathDate, sex} = person;
         const {x,y,pinned} = await getPersonPosition(person.id,db);
-        let photo: any = null;
-        if (person.photoId) photo = await getPhoto(person.photoId,db);
+        
+        let photo: Photo | null = null
+
+        if (person.photoId !== null) {
+        const photos = await getPhoto(person.photoId, db)
+        photo = photos[0] ?? null
+        }
 
         const treePerson: TreePerson = {
             id,name,surname,birthDate,deathDate,sex,
