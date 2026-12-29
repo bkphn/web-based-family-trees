@@ -2,7 +2,7 @@ import GraphWorld from './GraphWorld'
 import GraphNode from './GraphNode'
 import GraphEdge from './GraphEdge'
 import type { GraphNodeData, GraphEdgeData } from '../types'
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode, type MouseEvent} from 'react'
+import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import './GraphViewport.css'
 
 type GraphViewportProps = {
@@ -11,7 +11,13 @@ type GraphViewportProps = {
   onNodeMove: (id: string, dx: number, dy: number) => void
   renderNode?: (node: GraphNodeData) => ReactNode
   onNodeDragEnd?: (id: string) => void
-  onCanvasContextMenu?: (position: {x: number, y: number, clientX: number, clientY: number}) => void
+  onNodeSelect?: (id: string) => void
+  onCanvasContextMenu?: (position: {
+    x: number
+    y: number
+    clientX: number
+    clientY: number
+  }) => void
 }
 
 export default function GraphViewport({
@@ -20,7 +26,8 @@ export default function GraphViewport({
   onNodeMove,
   renderNode,
   onNodeDragEnd,
-  onCanvasContextMenu
+  onNodeSelect,
+  onCanvasContextMenu,
 }: GraphViewportProps) {
 
   const [offset, setOffset] = useState({ x: 80, y: 40 })
@@ -35,12 +42,11 @@ export default function GraphViewport({
   const handleContextMenu = (event: MouseEvent<HTMLDivElement>) => {
     event.preventDefault()
 
-    if ((event.target as Element).closest('[data-graph-node]')) {
-      return
-    }
+    // Osobne menu węzła będzie obsługiwane niezależnie od menu płótna.
+    if ((event.target as Element).closest('[data-graph-node]')) return
+    if ((event.target as Element).closest('button')) return
 
     const rect = event.currentTarget.getBoundingClientRect()
-
     const screenX = event.clientX - rect.left
     const screenY = event.clientY - rect.top
 
@@ -164,9 +170,9 @@ export default function GraphViewport({
          onPointerDown={handlePointerDown}
          onPointerMove={handlePointerMove}
          onPointerUp={handlePointerUp}
-         onPointerCancel={handlePointerCancel} 
-         onContextMenu={handleContextMenu}
-
+         onPointerCancel={handlePointerCancel}
+         onContextMenu={handleContextMenu} 
+ 
          style={{backgroundPosition: `${offset.x}px ${offset.y}px`,
                  backgroundSize: `${20 * zoom}px ${20 * zoom}px`}}
         >
@@ -204,6 +210,7 @@ export default function GraphViewport({
               node={node}
               onMove={(id, dx, dy) => {onNodeMove(id, dx / zoom, dy / zoom)}}
               onDragEnd={onNodeDragEnd}
+              onSelect={onNodeSelect}
             >
               {renderNode?.(node)}
             </GraphNode>
