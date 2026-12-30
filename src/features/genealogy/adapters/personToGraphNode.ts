@@ -1,17 +1,13 @@
 import type { GraphNodeData } from '../../../graph/types'
-import type { Person, PersonPosition } from '../../../types/tree'
+import type { TreePerson } from '../../../types/tree'
 
-
-export function personToGraphNode(
-  person: Person,
-  position: PersonPosition
-): GraphNodeData {
+export function personToGraphNode(person: TreePerson): GraphNodeData {
   return {
     id: String(person.id),
     label: [person.name, person.surname]
       .filter(Boolean)
       .join(' '),
-    x: position.x,
-    y: position.y,
+    x: person.x,
+    y: person.y,
   }
 }

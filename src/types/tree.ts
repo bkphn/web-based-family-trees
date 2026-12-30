@@ -31,7 +31,7 @@ export interface Relation {
 
     personBId: number | null;
     groupBId: number | null;
-    
+
     typeId: number;
 }
 
@@ -57,7 +57,7 @@ export interface PersonGroupMembership {
     personId: number;
     groupId: number;
     status: string | null;
-} 
+}
 export interface PersonPhotoRelation {
     id: number;
     photoId: number;
@@ -70,15 +70,15 @@ export interface Photo {
     id: number;
     name: string;
     mime: `image/${string}` | null;
-    file: Uint8Array; 
+    file: Uint8Array;
 }
 
 
 
 
 // TREE
-export type TreePerson = 
-Omit<Person,'photoId' | 'birthSurname'> &
+export type TreePerson =
+Omit<Person,'photoId'> &
 Omit<PersonPosition,'personId'> & {
     photo: Photo | null;
 };
@@ -88,7 +88,7 @@ Omit<Relation,"typeId"> & {
     type: RelationType;
 }
 
-export type TreeGroup = 
+export type TreeGroup =
 Group & {
     persons: GroupPerson[];
 }

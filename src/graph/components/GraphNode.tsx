@@ -6,6 +6,8 @@ type GraphNodeProps = {
   node: GraphNodeData
   onMove: (id: string, dx: number, dy: number) => void
   onDragEnd?: (id: string) => void
+  onSelect?: (id: string) => void
+  onContextMenu?: (id: string, clientX: number, clientY: number) => void
   children?: ReactNode
 }
 
@@ -13,6 +15,8 @@ export default function GraphNode({
   node,
   onMove,
   onDragEnd,
+  onSelect,
+  onContextMenu,
   children,
 }: GraphNodeProps) {
   const previousPointer = useRef<{ x: number; y: number } | null>(null)
@@ -53,17 +57,19 @@ export default function GraphNode({
   }
 
   const handlePointerUp = (event: PointerEvent<HTMLDivElement>) => {
-    const moved = hasMoved.current
+    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return
+
+    const wasDragged = hasMoved.current
 
     previousPointer.current = null
     hasMoved.current = false
 
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId)
-    }
+    event.currentTarget.releasePointerCapture(event.pointerId)
 
-    if (moved) {
+    if (wasDragged) {
       onDragEnd?.(node.id)
+    } else {
+      onSelect?.(node.id)
     }
   }
 
@@ -84,6 +90,13 @@ export default function GraphNode({
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerCancel={handlePointerCancel}
+      onContextMenu={(event) => {
+        event.preventDefault()
+        event.stopPropagation()
+
+        onContextMenu?.(node.id, event.clientX, event.clientY)
+      }}
+      data-graph-node="true"
     >
       {children ?? node.label}
     </div>

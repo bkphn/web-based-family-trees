@@ -2,33 +2,115 @@ import GraphWorld from './GraphWorld'
 import GraphNode from './GraphNode'
 import GraphEdge from './GraphEdge'
 import type { GraphNodeData, GraphEdgeData } from '../types'
-import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
 import './GraphViewport.css'
 
 type GraphViewportProps = {
   nodes: GraphNodeData[]
   edges: GraphEdgeData[]
+  storageKey?: string
   onNodeMove: (id: string, dx: number, dy: number) => void
   renderNode?: (node: GraphNodeData) => ReactNode
   onNodeDragEnd?: (id: string) => void
+  onNodeSelect?: (id: string) => void
+  onNodeContextMenu?: (id: string, clientX: number, clientY: number) => void
+  onCanvasContextMenu?: (position: {
+    x: number
+    y: number
+    clientX: number
+    clientY: number
+  }) => void
+}
+
+type ViewportState = {
+  offset: { x: number; y: number }
+  zoom: number
+}
+
+function loadViewport(storageKey?: string): ViewportState {
+  const fallback = {
+    offset: { x: 80, y: 40 },
+    zoom: 1,
+  }
+
+  if (!storageKey) return fallback
+
+  try {
+    const saved = localStorage.getItem(storageKey)
+
+    if (saved) {
+      const data = JSON.parse(saved)
+
+      if (
+        Number.isFinite(data?.offset?.x) &&
+        Number.isFinite(data?.offset?.y) &&
+        Number.isFinite(data?.zoom) &&
+        data.zoom >= 0.5 &&
+        data.zoom <= 3
+      ) {
+        return data
+      }
+    }
+  } catch {
+  }
+
+  return fallback
 }
 
 export default function GraphViewport({
   nodes,
   edges,
+  storageKey,
   onNodeMove,
   renderNode,
   onNodeDragEnd,
+  onNodeSelect,
+  onCanvasContextMenu,
+  onNodeContextMenu,
+
 }: GraphViewportProps) {
 
-  const [offset, setOffset] = useState({ x: 80, y: 40 })
-  const [zoom, setZoom] = useState(1)
+  const [initialViewport] = useState(() => loadViewport(storageKey))
+  const [offset, setOffset] = useState(initialViewport.offset)
+  const [zoom, setZoom] = useState(initialViewport.zoom)
+
+  useEffect(() => {
+    if (!storageKey) return
+
+    try {
+      localStorage.setItem(
+        storageKey,
+        JSON.stringify({ offset, zoom })
+      )
+    } catch {
+    }
+  }, [storageKey, offset, zoom])
+
   const viewportRef = useRef<HTMLDivElement>(null)
 
   const previousPointer = useRef<{
     x: number
     y: number
   } | null>(null)
+
+  const handleContextMenu = (event: MouseEvent<HTMLDivElement>) => {
+    event.preventDefault()
+
+    // Osobne menu węzła będzie obsługiwane niezależnie od menu płótna.
+    if ((event.target as Element).closest('[data-graph-node]')) return
+    if ((event.target as Element).closest('button')) return
+
+    const rect = event.currentTarget.getBoundingClientRect()
+    const screenX = event.clientX - rect.left
+    const screenY = event.clientY - rect.top
+
+    onCanvasContextMenu?.({
+      x: (screenX - offset.x) / zoom,
+      y: (screenY - offset.y) / zoom,
+      clientX: event.clientX,
+      clientY: event.clientY,
+    })
+  }
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return
@@ -142,7 +224,8 @@ export default function GraphViewport({
          onPointerDown={handlePointerDown}
          onPointerMove={handlePointerMove}
          onPointerUp={handlePointerUp}
-         onPointerCancel={handlePointerCancel} 
+         onPointerCancel={handlePointerCancel}
+         onContextMenu={handleContextMenu} 
  
          style={{backgroundPosition: `${offset.x}px ${offset.y}px`,
                  backgroundSize: `${20 * zoom}px ${20 * zoom}px`}}
@@ -181,6 +264,8 @@ export default function GraphViewport({
               node={node}
               onMove={(id, dx, dy) => {onNodeMove(id, dx / zoom, dy / zoom)}}
               onDragEnd={onNodeDragEnd}
+              onSelect={onNodeSelect}
+              onContextMenu={onNodeContextMenu}
             >
               {renderNode?.(node)}
             </GraphNode>

@@ -62,8 +62,17 @@ export async function createPerson(data: Omit<Person,'id'>): Promise<number> {
     checkText(data.name,"name",{necessary:true, allowNull : false});
     checkText(data.surname,"surname",{necessary:false, allowNull : true});
     checkText(data.birthSurname,"birthSurname",{necessary:false, allowNull : true})
-    checkDate(data.birthDate,"birthDate",{necessary:false, allowNull : true})
-    checkDate(data.deathDate,"deathDate",{necessary:false, allowNull : true})
+    if (data.birthDate != null) {
+        checkDate(data.birthDate, "birthDate", {
+            necessary: false, allowNull: true
+        });
+    }
+
+    if (data.deathDate != null) {
+        checkDate(data.deathDate, "deathDate", {
+            necessary: false, allowNull: true
+        });
+    }
     if (data.sex !== undefined) {
         if (!ALLOWED_SEX_VALUES.includes(data.sex)) throw new Error(`Pole 'sex' musi mieć wartość: ${ALLOWED_SEX_VALUES.map(String).join(', ')}!`);
     }
