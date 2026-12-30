@@ -8,6 +8,7 @@ type Position = {
 
 export async function createPersonAtPosition(
   name: string,
+  surname: string | null,
   position: Position
 ): Promise<number> {
   const trimmedName = name.trim()
@@ -31,8 +32,8 @@ export async function createPersonAtPosition(
 
   try {
     db.run(
-      'INSERT INTO osoby (imie) VALUES (?)',
-      [trimmedName]
+      'INSERT INTO osoby (imie, nazwisko) VALUES (?, ?)',
+      [trimmedName, surname?.trim() || null]
     )
 
     newId = getLastInsertRowId(db)

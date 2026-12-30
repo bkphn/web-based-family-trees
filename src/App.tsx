@@ -7,15 +7,17 @@ import PersonNode from './features/genealogy/components/PersonNode'
 import DraftPersonNode from './features/genealogy/components/DraftPersonNode'
 import PersonProfilePanel from './features/genealogy/components/PersonProfilePanel'
 import CanvasContextMenu from './features/genealogy/components/CanvasContextMenu'
+import PersonContextMenu from './features/genealogy/components/PersonContextMenu'
 import { personToGraphNode } from './features/genealogy/adapters/personToGraphNode'
 import { loadPersonPhotoUrls } from './features/genealogy/utils/loadPersonPhotoUrls'
+import { photoToObjectUrl } from './features/genealogy/utils/photoToObjectUrl'
 import { createPersonAtPosition } from './features/genealogy/services/createPersonAtPosition'
 
 import { getDataBase } from './db/db'
 import { getFullTree } from './repositories/tree.repository'
-import { updatePerson } from './repositories/person.repository'
+import { updatePerson, deletePerson } from './repositories/person.repository'
 import { updatePersonPosition } from './repositories/personsPositions.repository'
-import type { TreeData, TreePerson } from './types/tree'
+import type { Photo, TreeData, TreePerson } from './types/tree'
 
 import './App.css'
 import './devTools'
@@ -37,14 +39,21 @@ export default function App() {
   const [tree, setTree] = useState<TreeData | null>(null)
   const [nodes, setNodes] = useState<GraphNodeData[]>([])
   const [photoUrls, setPhotoUrls] = useState<Record<string, string>>({})
+  const photoUrlsRef = useRef<Record<string, string>>({})
   const [canvasMenu, setCanvasMenu] = useState<CanvasMenuPosition | null>(null)
+  const [personMenu, setPersonMenu] = useState<{
+    id: number
+    x: number
+    y: number
+  } | null>(null)
+  const [operationError, setOperationError] = useState<string | null>(null)
+  const deletingPersonIds = useRef(new Set<number>())
   const [draftNodes, setDraftNodes] = useState<GraphNodeData[]>([])
   const [selectedPersonId, setSelectedPersonId] = useState<number | null>(null)
   const nextDraftId = useRef(0)
 
   useEffect(() => {
     let isMounted = true
-    const createdPhotoUrls: string[] = []
 
     const init = async () => {
       try {
@@ -67,7 +76,7 @@ export default function App() {
           return
         }
 
-        createdPhotoUrls.push(...newUrls)
+        photoUrlsRef.current = urls
         setPhotoUrls(urls)
       } catch (error: unknown) {
         console.error('Nie udało się wczytać drzewa:', error)
@@ -80,7 +89,8 @@ export default function App() {
 
     return () => {
       isMounted = false
-      for (const url of createdPhotoUrls) URL.revokeObjectURL(url)
+      for (const url of Object.values(photoUrlsRef.current)) URL.revokeObjectURL(url)
+      photoUrlsRef.current = {}
     }
   }, [])
 
@@ -122,12 +132,16 @@ export default function App() {
     }
   }
 
-  const handleSaveDraft = async (id: string, name: string) => {
+  const handleSaveDraft = async (id: string, fullName: string) => {
     const draft = draftNodes.find((node) => node.id === id)
     if (!draft) throw new Error('Nie znaleziono nowej osoby.')
     if (!tree) throw new Error('Dane drzewa nie zostały jeszcze wczytane.')
 
-    const newId = await createPersonAtPosition(name, {
+    const parts = fullName.trim().split(/\s+/)
+    const surname = parts.length > 1 ? parts.pop() ?? null : null
+    const name = parts.join(' ')
+
+    const newId = await createPersonAtPosition(name, surname, {
       x: draft.x,
       y: draft.y,
     })
@@ -135,7 +149,8 @@ export default function App() {
     const newPerson: TreePerson = {
       id: newId,
       name,
-      surname: null,
+      surname,
+      birthSurname: null,
       birthDate: null,
       deathDate: null,
       sex: null,
@@ -153,6 +168,87 @@ export default function App() {
     setDraftNodes((current) => current.filter((node) => node.id !== id))
   }
 
+  const handleDeletePerson = async (id: number) => {
+    if (deletingPersonIds.current.has(id)) return
+    deletingPersonIds.current.add(id)
+
+    setPersonMenu(null)
+    setOperationError(null)
+
+    try {
+      // Nie pozwalamy na usunięcie osoby bez aktywnego kaskadowego
+      // usuwania rekordów zależnych.
+      const db = await getDataBase()
+      if (db.exec('PRAGMA foreign_keys')[0]?.values[0]?.[0] !== 1) {
+        throw new Error('Obsługa kluczy obcych SQLite jest wyłączona.')
+      }
+
+      await deletePerson(id)
+
+      setTree((current) => current
+        ? {
+            ...current,
+            persons: current.persons.filter(
+              (person) => person.id !== id,
+            ),
+            relations: current.relations.filter(
+              (relation) => relation.personAId !== id && relation.personBId !== id,
+            ),
+            groups: current.groups.map((group) => ({
+              ...group,
+              persons: group.persons.filter(
+                (member) => member.person.id !== id,
+              ),
+            })),
+          }
+        : current,
+      )
+
+      setNodes((current) =>
+        current.filter((node) => node.id !== String(id)),
+      )
+
+      setSelectedPersonId((current) =>
+        current === id ? null : current,
+      )
+
+      replacePersonPhotoUrl(id, null)
+    } catch (error) {
+      setOperationError(
+        error instanceof Error ? error.message : 'Nie udało się usunąć osoby.',
+      )
+    } finally {
+      deletingPersonIds.current.delete(id)
+    }
+  }
+
+  // Adresy blob: należą do App, ponieważ używa ich zarówno graf, jak i profil.
+  const replacePersonPhotoUrl = (personId: number, photo: Photo | null) => {
+    const id = String(personId)
+    const next = { ...photoUrlsRef.current }
+    const previousUrl = next[id]
+    if (photo) next[id] = photoToObjectUrl(photo)
+    else delete next[id]
+    photoUrlsRef.current = next
+    setPhotoUrls(next)
+    if (previousUrl) URL.revokeObjectURL(previousUrl)
+  }
+
+  const handlePrimaryPhotoChange = (personId: number, photo: Photo | null) => {
+    if (deletingPersonIds.current.has(personId)) return
+    replacePersonPhotoUrl(personId, photo)
+    setTree((current) => current ? {
+      ...current,
+      persons: current.persons.map((person) => person.id === personId ? { ...person, photo } : person),
+      groups: current.groups.map((group) => ({
+        ...group,
+        persons: group.persons.map((member) => member.person.id === personId
+          ? { ...member, person: { ...member.person, photo } }
+          : member),
+      })),
+    } : current)
+  }
+
   const selectedPerson = tree?.persons.find(
     (person) => person.id === selectedPersonId,
   )
@@ -162,15 +258,31 @@ export default function App() {
   return (
     <AppLayout>
       <GraphViewport
+        storageKey="family-trees-viewport"
         nodes={visibleNodes}
         edges={graphEdges}
         onNodeMove={handleNodeMove}
         onNodeDragEnd={handleNodeDragEnd}
-        onCanvasContextMenu={(position) => setCanvasMenu(position)}
+        onCanvasContextMenu={(position) => {
+          setPersonMenu(null)
+          setCanvasMenu(position)
+        }}
+        onNodeContextMenu={(id, clientX, clientY) => {
+          if (isDraftPerson(id)) return
+          const personId = Number(id)
+          if (deletingPersonIds.current.has(personId)) return
+
+          setCanvasMenu(null)
+          setPersonMenu({ id: personId, x: clientX, y: clientY })
+        }}
         onNodeSelect={(id) => {
           if (isDraftPerson(id)) return
-          setSelectedPersonId(Number(id))
+          const personId = Number(id)
+          if (deletingPersonIds.current.has(personId)) return
+
+          setSelectedPersonId(personId)
           setCanvasMenu(null)
+          setPersonMenu(null)
         }}
         renderNode={(node) => {
           if (isDraftPerson(node.id)) {
@@ -219,11 +331,31 @@ export default function App() {
         />
       )}
 
+      {personMenu && (
+        <PersonContextMenu
+          x={personMenu.x}
+          y={personMenu.y}
+          onClose={() => setPersonMenu(null)}
+          onDeletePerson={() => {
+            void handleDeletePerson(personMenu.id)
+          }}
+        />
+      )}
+
       {selectedPerson && (
         <PersonProfilePanel
           key={selectedPerson.id}
           person={selectedPerson}
           photoUrl={photoUrls[String(selectedPerson.id)]}
+          onPrimaryPhotoChange={(photo) => handlePrimaryPhotoChange(selectedPerson.id, photo)}
+          groups={tree?.groups
+            .filter((group) =>
+              group.persons.some(
+                (member) => member.person.id === selectedPerson.id,
+              ),
+            )
+            .map((group) => group.name) ?? []
+          }
           onClose={() => setSelectedPersonId(null)}
           onSave={async (data) => {
             await updatePerson(selectedPerson.id, data)
@@ -236,6 +368,14 @@ export default function App() {
                       ? { ...person, ...data }
                       : person,
                   ),
+                  groups: current.groups.map((group) => ({
+                    ...group,
+                    persons: group.persons.map((member) =>
+                      member.person.id === selectedPerson.id
+                        ? { ...member, person: { ...member.person, ...data } }
+                        : member,
+                    ),
+                  })),
                 }
               : current,
             )
@@ -258,6 +398,22 @@ export default function App() {
           className="fixed bottom-5 right-5 z-50 max-w-md rounded-lg border border-red-200 bg-white p-4 text-sm text-red-700 shadow-lg"
         >
           Błąd wczytywania drzewa: {loadError}
+        </div>
+      )}
+      {operationError && (
+        <div
+          role="alert"
+          className="fixed bottom-5 right-5 z-50 flex max-w-md items-start gap-3 rounded-lg border border-red-200 bg-white p-3 text-sm text-red-600 shadow-lg"
+        >
+          <span>{operationError}</span>
+          <button
+            type="button"
+            aria-label="Zamknij komunikat o błędzie"
+            className="ml-auto rounded px-1 text-slate-500 hover:bg-slate-100"
+            onClick={() => setOperationError(null)}
+          >
+            ×
+          </button>
         </div>
       )}
     </AppLayout>

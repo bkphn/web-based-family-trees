@@ -87,3 +87,17 @@ export async function getPhoto(Id: number,db: Database | null = null): Promise<P
     if (photos.length === 0) throw new Error(`Nie istnieje zdjęcie o id = ${Id}!`);
     return photos;
 }
+
+// Lista zdjęć w bibliotece, od ostatnio wgranych.
+export async function getPhotos(): Promise<Photo[]> {
+    const db = await getDataBase();
+    const result = db.exec(`
+        SELECT
+            id,
+            nazwa_zdj as name,
+            mime,
+            plik as file
+        FROM zdjecia
+        ORDER BY id DESC`);
+    return parseSqlData<Photo>(result);
+}

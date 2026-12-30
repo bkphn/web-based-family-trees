@@ -1,4 +1,4 @@
-import type { TreeData, TreePerson , TreeRelation, Person, Group , Relation, TreeGroup, GroupPerson,  Photo} from '../types/tree'
+import type { TreeData, TreePerson , TreeRelation, Person, Group , Relation, TreeGroup, GroupPerson, Photo} from '../types/tree'
 
 import { getDataBase } from '../db/db'
 import { parseSqlData } from './helper.functions'
@@ -13,7 +13,7 @@ export async function getFullTree(): Promise<TreeData> {
 
     // Persons
     const personsResult = db.exec(`
-        SELECT 
+        SELECT
             id,
             imie as name,
             nazwisko_rodowe as birthSurname,
@@ -27,18 +27,16 @@ export async function getFullTree(): Promise<TreeData> {
     let treePersons : TreePerson[] = [];
     for (const person of rawPersons) {
 
-        const {id, name, surname, birthDate, deathDate, sex} = person;
+        const {id, name, surname, birthSurname, birthDate, deathDate, sex} = person;
         const {x,y,pinned} = await getPersonPosition(person.id,db);
-        
-        let photo: Photo | null = null
-
+        let photo: Photo | null = null;
         if (person.photoId !== null) {
-        const photos = await getPhoto(person.photoId, db)
-        photo = photos[0] ?? null
+            const photos = await getPhoto(person.photoId, db);
+            photo = photos[0] ?? null;
         }
 
         const treePerson: TreePerson = {
-            id,name,surname,birthDate,deathDate,sex,
+            id,name,surname,birthSurname,birthDate,deathDate,sex,
             x,y,pinned,
             photo
         }
@@ -101,4 +99,3 @@ export async function getFullTree(): Promise<TreeData> {
     }
     return {persons: treePersons, relations: treeRelations, groups: treeGroups}
 }
-

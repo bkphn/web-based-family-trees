@@ -1,9 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
-import type { Note, Person, TreePerson } from '../../../types/tree'
+import type { Person, Photo, TreePerson } from '../../../types/tree'
+import { usePersonNotes } from '../hooks/usePersonNotes'
+import PersonNote from './PersonNote'
+import { usePersonPhotos } from '../hooks/usePersonPhotos'
+import PersonGallery from './PersonGallery'
+import PhotoPicker from './PhotoPicker'
+import PhotoViewer from './PhotoViewer'
 
 export type PersonEditData = Pick<
   Person,
-  'name' | 'surname' | 'birthDate' | 'deathDate' | 'sex'
+  'name' | 'surname' | 'birthSurname' | 'birthDate' | 'deathDate' | 'sex'
 >
 
 type PersonProfilePanelProps = {
@@ -12,12 +18,8 @@ type PersonProfilePanelProps = {
   onSave: (data: PersonEditData) => Promise<void>
   onClose: () => void
   // Dane te zostaną przekazane przez App po podłączeniu kolejnych repozytoriów.
-  birthSurname?: string | null
   groups?: string[]
-  notes?: Note[]
-  galleryPhotoUrls?: string[]
-  onAddNote?: () => void
-  onAddPhoto?: () => void
+  onPrimaryPhotoChange: (photo: Photo | null) => void
 }
 
 type Tab = 'notes' | 'photos'
@@ -47,22 +49,35 @@ export default function PersonProfilePanel({
   photoUrl,
   onSave,
   onClose,
-  birthSurname,
   groups,
-  notes,
-  galleryPhotoUrls,
-  onAddNote,
-  onAddPhoto,
+  onPrimaryPhotoChange,
 }: PersonProfilePanelProps) {
   const panelRef = useRef<HTMLElement>(null)
   const [values, setValues] = useState<PersonEditData>({
     name: person.name,
     surname: person.surname,
+    birthSurname: person.birthSurname,
     birthDate: person.birthDate,
     deathDate: person.deathDate,
     sex: person.sex,
   })
   const [activeTab, setActiveTab] = useState<Tab>('notes')
+  const [photoPickerOpen, setPhotoPickerOpen] = useState(false)
+  const [galleryPreview, setGalleryPreview] = useState<{ id: number; editDescription: boolean } | null>(null)
+  const gallery = usePersonPhotos(person.id, person.photo?.id ?? null, onPrimaryPhotoChange)
+  const previewPhoto = gallery.photos.find((entry) => entry.id === galleryPreview?.id)
+  const {
+    notes,
+    loading: notesLoading,
+    loadError: notesError,
+    addDraft,
+    saveNote,
+    togglePinned,
+    removeNote,
+    reorderNote,
+  } = usePersonNotes(person.id)
+  const [draggedNoteId, setDraggedNoteId] = useState<number | null>(null)
+  const draggedNote = notes.find((note) => note.id === draggedNoteId)
   const [editingName, setEditingName] = useState(false)
   const [photoExpanded, setPhotoExpanded] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -76,8 +91,12 @@ export default function PersonProfilePanel({
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return
-      if (photoExpanded) {
+      if (galleryPreview) {
+        setGalleryPreview(null)
+      } else if (photoExpanded) {
         setPhotoExpanded(false)
+      } else if (photoPickerOpen) {
+        setPhotoPickerOpen(false)
       } else if (editingName) {
         setEditingName(false)
       } else {
@@ -101,7 +120,7 @@ export default function PersonProfilePanel({
       document.removeEventListener('keydown', handleKeyDown)
       document.removeEventListener('pointerdown', handlePointerDown)
     }
-  }, [onClose, editingName, photoExpanded])
+  }, [onClose, editingName, photoExpanded, galleryPreview, photoPickerOpen])
 
   const fullName = [values.name, values.surname].filter(Boolean).join(' ')
 
@@ -123,6 +142,7 @@ export default function PersonProfilePanel({
       ...next,
       name,
       surname: next.surname?.trim() || null,
+      birthSurname: next.birthSurname?.trim() || null,
       birthDate: toDatabaseDate(next.birthDate),
       deathDate: toDatabaseDate(next.deathDate),
     }
@@ -264,7 +284,20 @@ export default function PersonProfilePanel({
               </label>
             </div>
             <div className="space-y-2 text-sm text-slate-800">
-              <div className="break-words"><span className="font-medium">Rodowe:</span> {birthSurname || '—'}</div>
+              <label className="flex items-center gap-2">
+                <span className="font-medium shrink-0">Rodowe:</span>
+                <input
+                  aria-label="Nazwisko rodowe"
+                  value={values.birthSurname ?? ''}
+                  placeholder="—"
+                  onChange={(event) => changeValues({
+                    birthSurname: event.target.value,
+                  })}
+                  className="min-w-0 w-full bg-transparent text-sm
+                             text-slate-800 outline-none
+                             focus:border-b focus:border-slate-400"
+                />
+              </label>
               <div className="break-words"><span className="font-medium">Grupy:</span> {groups?.length ? groups.join(', ') : '—'}</div>
             </div>
           </div>
@@ -297,7 +330,7 @@ export default function PersonProfilePanel({
         <div className="mb-3 flex shrink-0 items-center gap-2">
           <button
             type="button"
-            onClick={() => setActiveTab('notes')}
+            onClick={() => { setActiveTab('notes'); setPhotoPickerOpen(false) }}
             aria-pressed={activeTab === 'notes'}
             className={`rounded-full px-5 py-2 text-sm transition-colors ${activeTab === 'notes' ? 'bg-white font-semibold text-slate-950 shadow-sm' : 'bg-white/65 text-slate-700 hover:bg-white'}`}
           >
@@ -312,63 +345,103 @@ export default function PersonProfilePanel({
             zdjęcia
           </button>
           <div className="flex-1" />
-          {(activeTab === 'notes' ? onAddNote : onAddPhoto) && (
-            <button
-              type="button"
-              aria-label={activeTab === 'notes' ? 'Dodaj notatkę' : 'Dodaj zdjęcie'}
-              onClick={activeTab === 'notes' ? onAddNote : onAddPhoto}
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-2xl text-slate-900 hover:bg-slate-50"
-            >
-              +
-            </button>
-          )}
+          <button
+            type="button"
+            aria-label={activeTab === 'notes' ? 'Dodaj notatkę' : photoPickerOpen ? 'Wróć do galerii' : 'Dodaj zdjęcie'}
+            onClick={activeTab === 'notes' ? addDraft : () => setPhotoPickerOpen((current) => !current)}
+            disabled={activeTab === 'notes' ? notesLoading || Boolean(notesError) : !photoPickerOpen && (gallery.loading || gallery.busy || Boolean(gallery.loadError))}
+            className="flex h-9 w-9 items-center justify-center rounded-full bg-white text-2xl text-slate-900 hover:bg-slate-50 disabled:opacity-40"
+          >
+            {activeTab === 'photos' && photoPickerOpen ? '×' : '+'}
+          </button>
         </div>
 
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto pr-1">
           {activeTab === 'notes' && (
-            notes ? (
-              notes.length ? notes.map((note) => (
-                <article key={note.id} className="relative min-h-28 whitespace-pre-wrap rounded-[22px] bg-white px-5 py-4 text-sm text-slate-900">
-                  {note.pinned && <span className="absolute right-4 top-3" title="Przypięta notatka">📌</span>}
-                  <div className={note.pinned ? 'pr-8' : ''}>{note.text}</div>
-                </article>
-              )) : (
-                <p className="rounded-[22px] bg-white p-5 text-sm text-slate-600">Brak notatek.</p>
-              )
+            notesLoading ? (
+              <p role="status" className="px-3 py-2 text-sm text-slate-600">Wczytywanie notatek…</p>
+            ) : notesError ? (
+              <p role="alert" className="rounded-[22px] bg-white p-5 text-sm text-red-600">{notesError}</p>
+            ) : notes.length ? (
+              notes.map((note) => (
+                <PersonNote
+                  key={note.id}
+                  note={note}
+                  onSave={saveNote}
+                  onTogglePinned={togglePinned}
+                  onDelete={removeNote}
+                  dragging={draggedNoteId === note.id}
+                  canDrop={Boolean(
+                    draggedNote &&
+                    note.id > 0 &&
+                    draggedNote.id !== note.id &&
+                    draggedNote.pinned === note.pinned
+                  )}
+                  onDragStart={setDraggedNoteId}
+                  onDragEnd={() => setDraggedNoteId(null)}
+                  onDrop={(targetId, position) => {
+                    if (draggedNoteId !== null) {
+                      reorderNote(draggedNoteId, targetId, position)
+                    }
+                    setDraggedNoteId(null)
+                  }}
+                />
+              ))
             ) : (
-              <p className="rounded-[22px] bg-white p-5 text-sm text-slate-600">Notatki nie są jeszcze pobierane z SQLite.</p>
+              <p className="rounded-[22px] bg-white p-5 text-sm text-slate-600">Brak notatek.</p>
             )
           )}
 
           {activeTab === 'photos' && (
-            galleryPhotoUrls ? (
-              galleryPhotoUrls.length ? (
-                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                  {galleryPhotoUrls.map((url, index) => (
-                    <img key={`${url}-${index}`} src={url} alt={`Zdjęcie z galerii ${index + 1}`} className="aspect-square w-full rounded-2xl bg-white object-cover" />
-                  ))}
-                </div>
-              ) : <p className="rounded-[22px] bg-white p-5 text-sm text-slate-600">Galeria jest pusta.</p>
-            ) : (
-              <p className="rounded-[22px] bg-white p-5 text-sm text-slate-600">Galeria nie jest jeszcze pobierana z SQLite.</p>
-            )
+            <>
+              {gallery.loading ? (
+                <p role="status" className="px-3 py-2 text-sm text-slate-600">Wczytywanie zdjęć…</p>
+              ) : gallery.loadError ? (
+                <p role="alert" className="rounded-2xl bg-white p-3 text-sm text-red-600">{gallery.loadError}</p>
+              ) : photoPickerOpen ? (
+                <PhotoPicker
+                  attachedPhotoIds={gallery.photos.map((entry) => entry.photoId)}
+                  busy={gallery.busy}
+                  onAttach={gallery.attachPhoto}
+                  onUpload={gallery.addPhotos}
+                />
+              ) : (
+                <PersonGallery
+                  photos={gallery.photos}
+                  primaryPhotoId={person.photo?.id ?? null}
+                  busy={gallery.busy}
+                  onView={(id, editDescription = false) => setGalleryPreview({ id, editDescription })}
+                  onSetPrimary={(entry) => void gallery.setPrimaryPhoto(entry)}
+                  onTogglePinned={(entry) => void gallery.togglePinned(entry)}
+                  onDelete={(entry) => void gallery.removePhoto(entry)}
+                />
+              )}
+              {gallery.busy && <p role="status" className="px-3 py-2 text-sm text-slate-600">Zapisywanie zdjęć…</p>}
+              {gallery.error && <p role="alert" className="whitespace-pre-wrap rounded-2xl bg-white p-3 text-sm text-red-600">{gallery.error}</p>}
+            </>
           )}
         </div>
       </section>
 
       {photoExpanded && photoUrl && (
-        <div
-          role="presentation"
-          className="fixed inset-0 z-[60] flex cursor-zoom-out items-center justify-center bg-black/75 p-6"
-          onClick={() => setPhotoExpanded(false)}
-        >
-          <img
-            src={photoUrl}
-            alt={`Powiększone zdjęcie osoby ${fullName}`}
-            className="max-h-full max-w-full rounded-xl object-contain"
-            onClick={(event) => event.stopPropagation()}
-          />
-        </div>
+        <PhotoViewer
+          url={photoUrl}
+          alt={`Powiększone zdjęcie osoby ${fullName}`}
+          onClose={() => setPhotoExpanded(false)}
+        />
+      )}
+      {galleryPreview && previewPhoto && (
+        <PhotoViewer
+          key={previewPhoto.id}
+          url={previewPhoto.url}
+          alt={previewPhoto.photo.name}
+          description={previewPhoto.description}
+          editDescription={galleryPreview.editDescription}
+          busy={gallery.busy}
+          error={gallery.error}
+          onSaveDescription={(description) => gallery.updateDescription(previewPhoto.id, description)}
+          onClose={() => setGalleryPreview(null)}
+        />
       )}
     </aside>
   )

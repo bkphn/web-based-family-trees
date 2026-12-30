@@ -8,10 +8,12 @@ import './GraphViewport.css'
 type GraphViewportProps = {
   nodes: GraphNodeData[]
   edges: GraphEdgeData[]
+  storageKey?: string
   onNodeMove: (id: string, dx: number, dy: number) => void
   renderNode?: (node: GraphNodeData) => ReactNode
   onNodeDragEnd?: (id: string) => void
   onNodeSelect?: (id: string) => void
+  onNodeContextMenu?: (id: string, clientX: number, clientY: number) => void
   onCanvasContextMenu?: (position: {
     x: number
     y: number
@@ -20,18 +22,70 @@ type GraphViewportProps = {
   }) => void
 }
 
+type ViewportState = {
+  offset: { x: number; y: number }
+  zoom: number
+}
+
+function loadViewport(storageKey?: string): ViewportState {
+  const fallback = {
+    offset: { x: 80, y: 40 },
+    zoom: 1,
+  }
+
+  if (!storageKey) return fallback
+
+  try {
+    const saved = localStorage.getItem(storageKey)
+
+    if (saved) {
+      const data = JSON.parse(saved)
+
+      if (
+        Number.isFinite(data?.offset?.x) &&
+        Number.isFinite(data?.offset?.y) &&
+        Number.isFinite(data?.zoom) &&
+        data.zoom >= 0.5 &&
+        data.zoom <= 3
+      ) {
+        return data
+      }
+    }
+  } catch {
+  }
+
+  return fallback
+}
+
 export default function GraphViewport({
   nodes,
   edges,
+  storageKey,
   onNodeMove,
   renderNode,
   onNodeDragEnd,
   onNodeSelect,
   onCanvasContextMenu,
+  onNodeContextMenu,
+
 }: GraphViewportProps) {
 
-  const [offset, setOffset] = useState({ x: 80, y: 40 })
-  const [zoom, setZoom] = useState(1)
+  const [initialViewport] = useState(() => loadViewport(storageKey))
+  const [offset, setOffset] = useState(initialViewport.offset)
+  const [zoom, setZoom] = useState(initialViewport.zoom)
+
+  useEffect(() => {
+    if (!storageKey) return
+
+    try {
+      localStorage.setItem(
+        storageKey,
+        JSON.stringify({ offset, zoom })
+      )
+    } catch {
+    }
+  }, [storageKey, offset, zoom])
+
   const viewportRef = useRef<HTMLDivElement>(null)
 
   const previousPointer = useRef<{
@@ -211,6 +265,7 @@ export default function GraphViewport({
               onMove={(id, dx, dy) => {onNodeMove(id, dx / zoom, dy / zoom)}}
               onDragEnd={onNodeDragEnd}
               onSelect={onNodeSelect}
+              onContextMenu={onNodeContextMenu}
             >
               {renderNode?.(node)}
             </GraphNode>
