@@ -9,6 +9,9 @@ import PersonProfilePanel from './features/genealogy/components/PersonProfilePan
 import CanvasContextMenu from './features/genealogy/components/CanvasContextMenu'
 import PersonContextMenu from './features/genealogy/components/PersonContextMenu'
 import { personToGraphNode } from './features/genealogy/adapters/personToGraphNode'
+import { relationToGraphEdge } from './features/genealogy/adapters/relationToGraphEdge'
+import { useRelationEditor } from './features/genealogy/hooks/useRelationEditor'
+import RelationTypeMenu from './features/genealogy/components/RelationTypeMenu'
 import { loadPersonPhotoUrls } from './features/genealogy/utils/loadPersonPhotoUrls'
 import { photoToObjectUrl } from './features/genealogy/utils/photoToObjectUrl'
 import { createPersonAtPosition } from './features/genealogy/services/createPersonAtPosition'
@@ -51,6 +54,7 @@ export default function App() {
   const [draftNodes, setDraftNodes] = useState<GraphNodeData[]>([])
   const [selectedPersonId, setSelectedPersonId] = useState<number | null>(null)
   const nextDraftId = useRef(0)
+  const relationEditor = useRelationEditor(tree, setTree, setOperationError)
 
   useEffect(() => {
     let isMounted = true
@@ -94,18 +98,9 @@ export default function App() {
     }
   }, [])
 
-  const graphEdges: GraphEdgeData[] = (tree?.relations ?? []).flatMap(
-    (relation) => {
-      // Obecnie graf wyświetla relacje osoba–osoba.
-      if (relation.personAId === null || relation.personBId === null) return []
-
-      return [{
-        id: String(relation.id),
-        sourceId: String(relation.personAId),
-        targetId: String(relation.personBId),
-      }]
-    },
-  )
+  const graphEdges: GraphEdgeData[] = (tree?.relations ?? [])
+    .map(relationToGraphEdge)
+    .filter((edge) => edge !== null)
 
   const handleNodeMove = (id: string, dx: number, dy: number) => {
     const moveNode = (node: GraphNodeData): GraphNodeData =>
@@ -253,6 +248,15 @@ export default function App() {
     (person) => person.id === selectedPersonId,
   )
 
+  const handleStartRelation = (id: string) => {
+    setSelectedPersonId(null)
+    setCanvasMenu(null)
+    setPersonMenu(null)
+    relationEditor.start(id)
+  }
+
+  const menuRelation = tree?.relations.find((relation) => relation.id === relationEditor.menu?.relationId)
+
   const visibleNodes: GraphNodeData[] = [...nodes, ...draftNodes]
 
   return (
@@ -261,13 +265,33 @@ export default function App() {
         storageKey="family-trees-viewport"
         nodes={visibleNodes}
         edges={graphEdges}
+        connectionSourceId={relationEditor.sourceId}
+        onConnectionCancel={relationEditor.cancelConnection}
+        canStartConnection={(node) => !isDraftPerson(node.id) && !relationEditor.busy}
+        onNodeConnectStart={handleStartRelation}
+        onEdgeSelect={(id, x, y) => {
+          setSelectedPersonId(null)
+          setCanvasMenu(null)
+          setPersonMenu(null)
+          void relationEditor.openTypes(Number(id), x, y)
+        }}
+        onEdgeContextMenu={(id, x, y) => {
+          setSelectedPersonId(null)
+          setCanvasMenu(null)
+          setPersonMenu(null)
+          relationEditor.openContext(Number(id), x, y)
+        }}
         onNodeMove={handleNodeMove}
         onNodeDragEnd={handleNodeDragEnd}
         onCanvasContextMenu={(position) => {
+          if (relationEditor.sourceId !== null || relationEditor.busy) return
+          relationEditor.closeMenu()
           setPersonMenu(null)
           setCanvasMenu(position)
         }}
         onNodeContextMenu={(id, clientX, clientY) => {
+          if (relationEditor.sourceId !== null || relationEditor.busy) return
+          relationEditor.closeMenu()
           if (isDraftPerson(id)) return
           const personId = Number(id)
           if (deletingPersonIds.current.has(personId)) return
@@ -275,8 +299,13 @@ export default function App() {
           setCanvasMenu(null)
           setPersonMenu({ id: personId, x: clientX, y: clientY })
         }}
-        onNodeSelect={(id) => {
-          if (isDraftPerson(id)) return
+        onNodeSelect={(id, x, y) => {
+          if (isDraftPerson(id) || relationEditor.busy) return
+          if (relationEditor.sourceId !== null) {
+            void relationEditor.finish(id, x, y)
+            return
+          }
+          relationEditor.closeMenu()
           const personId = Number(id)
           if (deletingPersonIds.current.has(personId)) return
 
@@ -336,9 +365,25 @@ export default function App() {
           x={personMenu.x}
           y={personMenu.y}
           onClose={() => setPersonMenu(null)}
+          onAddRelation={() => handleStartRelation(String(personMenu.id))}
           onDeletePerson={() => {
             void handleDeletePerson(personMenu.id)
           }}
+        />
+      )}
+
+      {relationEditor.menu && menuRelation && (
+        <RelationTypeMenu
+          menu={relationEditor.menu}
+          relation={menuRelation}
+          onClose={relationEditor.closeMenu}
+          onChoose={(type) => void relationEditor.changeType(menuRelation.id, type)}
+          onOpenTypes={() => {
+            if (relationEditor.menu) {
+              void relationEditor.openTypes(menuRelation.id, relationEditor.menu.x, relationEditor.menu.y)
+            }
+          }}
+          onDelete={() => void relationEditor.remove(menuRelation.id)}
         />
       )}
 

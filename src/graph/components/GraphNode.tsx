@@ -1,12 +1,14 @@
 
 import { useRef, type PointerEvent, type ReactNode } from 'react'
-import type { GraphNodeData } from '../types'
+import { DEFAULT_GRAPH_NODE_RADIUS, type GraphNodeData } from '../types'
 
 type GraphNodeProps = {
   node: GraphNodeData
   onMove: (id: string, dx: number, dy: number) => void
   onDragEnd?: (id: string) => void
-  onSelect?: (id: string) => void
+  onSelect?: (id: string, clientX: number, clientY: number) => void
+  onConnectStart?: (id: string, clientX: number, clientY: number) => void
+  connectionHandleAngle?: number | null
   onContextMenu?: (id: string, clientX: number, clientY: number) => void
   children?: ReactNode
 }
@@ -16,11 +18,14 @@ export default function GraphNode({
   onMove,
   onDragEnd,
   onSelect,
+  onConnectStart,
+  connectionHandleAngle = null,
   onContextMenu,
   children,
 }: GraphNodeProps) {
   const previousPointer = useRef<{ x: number; y: number } | null>(null)
   const hasMoved = useRef(false)
+  const radius = node.radius ?? DEFAULT_GRAPH_NODE_RADIUS
 
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return
@@ -69,7 +74,7 @@ export default function GraphNode({
     if (wasDragged) {
       onDragEnd?.(node.id)
     } else {
-      onSelect?.(node.id)
+      onSelect?.(node.id, event.clientX, event.clientY)
     }
   }
 
@@ -80,12 +85,17 @@ export default function GraphNode({
 
   return (
     <div
-      className="pointer-events-auto absolute flex h-16 w-16
+      className="pointer-events-auto absolute flex
                  -translate-x-1/2 -translate-y-1/2
                  items-center justify-center rounded-full
                  border border-slate-300 bg-white text-slate-900 shadow-sm
                  cursor-grab active:cursor-grabbing select-none touch-none"
-      style={{ left: node.x, top: node.y }}
+      style={{
+        left: node.x,
+        top: node.y,
+        width: radius * 2,
+        height: radius * 2,
+      }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
@@ -99,6 +109,28 @@ export default function GraphNode({
       data-graph-node="true"
     >
       {children ?? node.label}
+
+      {onConnectStart && connectionHandleAngle !== null && (
+        <button
+          type="button"
+          data-graph-connect-handle={node.id}
+          aria-label="Utwórz połączenie"
+          title="Utwórz połączenie"
+          className="pointer-events-auto absolute z-10 flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 cursor-crosshair items-center justify-center rounded-full border border-slate-400 bg-white text-base leading-none text-slate-700 shadow-sm hover:border-slate-700"
+          style={{
+            left: `calc(50% + ${radius * Math.cos(connectionHandleAngle)}px)`,
+            top: `calc(50% + ${radius * Math.sin(connectionHandleAngle)}px)`,
+          }}
+          onPointerDown={(event) => event.stopPropagation()}
+          onPointerUp={(event) => event.stopPropagation()}
+          onClick={(event) => {
+            event.stopPropagation()
+            onConnectStart(node.id, event.clientX, event.clientY)
+          }}
+        >
+          +
+        </button>
+      )}
     </div>
   )
 }
