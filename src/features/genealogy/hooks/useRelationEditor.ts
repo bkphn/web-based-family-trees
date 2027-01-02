@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import type { RelationType, TreeData, TreeRelation } from '../../../types/tree'
-import { createRelation, deleteRelation, updateRelation } from '../../../repositories/relations.repository'
+import { createRelation } from '../../../repositories/relations.repository'
+import { updateRelationsType, deleteRelations } from '../../../repositories/relations.batch.repository'
 import { getRelationTypesWithDefault } from '../services/getRelationTypesWithDefault'
 
 export type RelationMenuState = {
-  relationId: number
+  relationIds: number[]
   x: number
   y: number
   mode: 'types' | 'context'
@@ -63,26 +64,26 @@ export function useRelationEditor(
     setSourceId(id)
   }
 
-  const openTypes = async (relationId: number, x: number, y: number) => {
+  const openTypes = async (relationIds: number[], x: number, y: number) => {
     if (running.current) return
     const request = ++menuRequest.current
-    setMenu({ relationId, x, y, mode: 'types', types: null, error: null })
+    setMenu({ relationIds, x, y, mode: 'types', types: null, error: null })
     try {
       const { types } = await getRelationTypesWithDefault()
       if (request === menuRequest.current) {
-        setMenu({ relationId, x, y, mode: 'types', types, error: null })
+        setMenu({ relationIds, x, y, mode: 'types', types, error: null })
       }
     } catch (error) {
       if (request === menuRequest.current) {
-        setMenu({ relationId, x, y, mode: 'types', types: null, error: error instanceof Error ? error.message : 'Nie udało się pobrać typów relacji.' })
+        setMenu({ relationIds, x, y, mode: 'types', types: null, error: error instanceof Error ? error.message : 'Nie udało się pobrać typów relacji.' })
       }
     }
   }
 
-  const openContext = (relationId: number, x: number, y: number) => {
+  const openContext = (relationIds: number[], x: number, y: number) => {
     if (running.current) return
     menuRequest.current++
-    setMenu({ relationId, x, y, mode: 'context', types: null, error: null })
+    setMenu({ relationIds, x, y, mode: 'context', types: null, error: null })
   }
 
   const finish = async (targetId: string, x: number, y: number) => {
@@ -100,7 +101,7 @@ export function useRelationEditor(
       (relation.personAId === personBId && relation.personBId === personAId),
     )
     if (existing) {
-      await openTypes(existing.id, x, y)
+      await openTypes([existing.id], x, y)
       return
     }
 
@@ -114,34 +115,39 @@ export function useRelationEditor(
       setTree((current) => current ? { ...current, relations: [...current.relations, relation] } : current)
       // Domyślna relacja jest już zapisana; zamknięcie menu jej nie usuwa.
       if (request === menuRequest.current) {
-        setMenu({ relationId: id, x, y, mode: 'types', types, error: null })
+        setMenu({ relationIds: [id], x, y, mode: 'types', types, error: null })
       }
     })
   }
 
-  const changeType = async (id: number, type: RelationType) => {
-    if (running.current) return
-    const relation = tree?.relations.find((candidate) => candidate.id === id)
-    if (!relation) return
+  const changeType = async (ids: number[], type: RelationType) => {
+    if (running.current || !ids.length) return
+    const idSet = new Set(ids)
+    const relations = tree?.relations.filter((relation) => idSet.has(relation.id)) ?? []
+    if (relations.length !== idSet.size) return
     closeMenu()
-    if (relation.type.id === type.id) return
+    if (relations.every((relation) => relation.type.id === type.id)) return
+
     await run(async () => {
-      await updateRelation(id, { typeId: type.id })
+      await updateRelationsType(ids, type.id)
       setTree((current) => current ? {
         ...current,
-        relations: current.relations.map((candidate) => candidate.id === id ? { ...candidate, type } : candidate),
+        relations: current.relations.map((relation) =>
+          idSet.has(relation.id) ? { ...relation, type } : relation,
+        ),
       } : current)
     })
   }
 
-  const remove = async (id: number) => {
-    if (running.current) return
+  const remove = async (ids: number[]) => {
+    if (running.current || !ids.length) return
+    const idSet = new Set(ids)
     closeMenu()
     await run(async () => {
-      await deleteRelation(id)
+      await deleteRelations(ids)
       setTree((current) => current ? {
         ...current,
-        relations: current.relations.filter((relation) => relation.id !== id),
+        relations: current.relations.filter((relation) => !idSet.has(relation.id)),
       } : current)
     })
   }

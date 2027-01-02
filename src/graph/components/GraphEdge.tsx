@@ -1,13 +1,19 @@
+import { useMemo } from 'react'
 import {
-  DEFAULT_GRAPH_NODE_RADIUS,
   type GraphNodeData,
   type GraphEdgeStyle,
 } from '../types'
+import { getGraphEdgePath, type GraphRoutingMode, type GraphAxis } from '../utils/getGraphEdgePath'
+
+const NO_OBSTACLES: readonly GraphNodeData[] = []
 
 type GraphEdgeProps = {
   source: GraphNodeData
   target: GraphNodeData
   style?: GraphEdgeStyle
+  routingMode?: GraphRoutingMode
+  sourceAxis?: GraphAxis
+  obstacles?: readonly GraphNodeData[]
   onSelect?: (clientX: number, clientY: number) => void
   onContextMenu?: (clientX: number, clientY: number) => void
 }
@@ -16,6 +22,9 @@ export default function GraphEdge({
   source,
   target,
   style,
+  routingMode = 'straight',
+  sourceAxis,
+  obstacles = NO_OBSTACLES,
   onSelect,
   onContextMenu,
 }: GraphEdgeProps) {
@@ -23,24 +32,16 @@ export default function GraphEdge({
   const lineStyle = style?.lineStyle ?? 'solid'
   const arrowEnd = style?.arrowEnd ?? 'none'
 
-  const sourceRadius = source.radius ?? DEFAULT_GRAPH_NODE_RADIUS
-  const targetRadius = target.radius ?? DEFAULT_GRAPH_NODE_RADIUS
+  const path = useMemo(
+    () => getGraphEdgePath(source, target, routingMode, sourceAxis, obstacles),
+    [source, target, routingMode, sourceAxis, obstacles],
+  )
+  if (!path || path.length < 2) return null
 
-  const dx = target.x - source.x
-  const dy = target.y - source.y
-  const distance = Math.hypot(dx, dy)
-
-  if (distance <= sourceRadius + targetRadius + 2) return null
-
-  const ux = dx / distance
-  const uy = dy / distance
-
-  const x1 = source.x + ux * (sourceRadius + 1)
-  const y1 = source.y + uy * (sourceRadius + 1)
-  const x2 = target.x - ux * (targetRadius + 1)
-  const y2 = target.y - uy * (targetRadius + 1)
-
-  const angle = Math.atan2(dy, dx) * 180 / Math.PI
+  const points = path.map(({ x, y }) => `${x},${y}`).join(' ')
+  const end = path[path.length - 1]
+  const beforeEnd = path[path.length - 2]
+  const angle = Math.atan2(end.y - beforeEnd.y, end.x - beforeEnd.x) * 180 / Math.PI
 
   const dashArray =
     lineStyle === 'dashed' ? '8 5'
@@ -49,18 +50,17 @@ export default function GraphEdge({
 
   return (
     <g>
-      <line
-        x1={x1}
-        y1={y1}
-        x2={x2}
-        y2={y2}
+      <polyline
+        points={points}
+        fill="none"
+        strokeLinejoin="round"
         stroke={color}
         strokeWidth={2}
         strokeDasharray={dashArray}
         strokeLinecap="round"
       />
 
-      <g transform={`translate(${x2} ${y2}) rotate(${angle})`}>
+      <g transform={`translate(${end.x} ${end.y}) rotate(${angle})`}>
         {arrowEnd === 'triangle' && (
           <polygon points="0,0 -12,-6 -12,6" fill={color} />
         )}
@@ -83,12 +83,12 @@ export default function GraphEdge({
 
       {/* Niewidoczny, szerszy obszar ułatwia kliknięcie cienkiej linii. */}
       {(onSelect || onContextMenu) && (
-        <line
+        <polyline
           data-graph-edge="true"
-          x1={x1}
-          y1={y1}
-          x2={x2}
-          y2={y2}
+          points={points}
+          fill="none"
+          strokeLinejoin="round"
+          strokeLinecap="round"
           stroke="transparent"
           strokeWidth={14}
           pointerEvents="stroke"

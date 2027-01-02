@@ -3,11 +3,17 @@ import GraphNode from './GraphNode'
 import GraphEdge from './GraphEdge'
 import { DEFAULT_GRAPH_NODE_RADIUS, type GraphNodeData, type GraphEdgeData } from '../types'
 import { useCallback, useEffect, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react'
+import type { GraphRoutingMode, GraphAxis } from '../utils/getGraphEdgePath'
 import './GraphViewport.css'
 
 type GraphViewportProps = {
   nodes: GraphNodeData[]
   edges: GraphEdgeData[]
+  edgeAnchors?: GraphNodeData[]
+  edgeAnchorAxes?: ReadonlyMap<string, GraphAxis>
+  routingMode?: GraphRoutingMode
+  worldUnderlay?: ReactNode
+  onCanvasClick?: () => void
   storageKey?: string
   onNodeMove: (id: string, dx: number, dy: number) => void
   renderNode?: (node: GraphNodeData) => ReactNode
@@ -101,6 +107,11 @@ function loadViewport(storageKey?: string): ViewportState {
 export default function GraphViewport({
   nodes,
   edges,
+  edgeAnchors = [],
+  edgeAnchorAxes,
+  routingMode = 'straight',
+  worldUnderlay,
+  onCanvasClick,
   storageKey,
   onNodeMove,
   renderNode,
@@ -198,6 +209,7 @@ export default function GraphViewport({
     radius: 0,
   } : null
 
+  const hasPanned = useRef(false)
   const previousPointer = useRef<{
     x: number
     y: number
@@ -225,6 +237,7 @@ export default function GraphViewport({
   const handlePointerDown = (event: PointerEvent<HTMLDivElement>) => {
     if (event.button !== 0) return
 
+    hasPanned.current = false
     previousPointer.current = {
       x: event.clientX,
       y: event.clientY,
@@ -239,6 +252,7 @@ export default function GraphViewport({
 
     const dx = event.clientX - previousPointer.current.x
     const dy = event.clientY - previousPointer.current.y
+    if (dx !== 0 || dy !== 0) hasPanned.current = true
 
     previousPointer.current = {
       x: event.clientX,
@@ -252,15 +266,17 @@ export default function GraphViewport({
   }
 
   const handlePointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return
+    const clickedCanvas = previousPointer.current !== null && !hasPanned.current
     previousPointer.current = null
-
-    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
-      event.currentTarget.releasePointerCapture(event.pointerId)
-    }
+    hasPanned.current = false
+    event.currentTarget.releasePointerCapture(event.pointerId)
+    if (clickedCanvas) onCanvasClick?.()
   }
 
   const handlePointerCancel = () => {
     previousPointer.current = null
+    hasPanned.current = false
   }
 
   useEffect(() => {
@@ -325,6 +341,9 @@ export default function GraphViewport({
     setZoom(newZoom)
   }
 
+  // Kotwice są końcami krawędzi, ale nie są renderowane jako wierzchołki.
+  const endpointById = new Map([...edgeAnchors, ...nodes].map((node) => [node.id, node]))
+
   return (
     <div ref={viewportRef}
     
@@ -361,16 +380,14 @@ export default function GraphViewport({
 
       <GraphWorld offsetX={offset.x} offsetY={offset.y} zoom={zoom}>
 
+        {/* Opcjonalna warstwa tła, niezależna od interakcji grafu. */}
+        {worldUnderlay}
+
         {/* Warstwa krawędzi */}
         <svg className="pointer-events-none absolute inset-0 h-full w-full overflow-visible">
           {edges.map((edge) => {
-            const source = nodes.find(
-              (node) => node.id === edge.sourceId
-            )
-
-            const target = nodes.find(
-              (node) => node.id === edge.targetId
-            )
+            const source = endpointById.get(edge.sourceId)
+            const target = endpointById.get(edge.targetId)
 
             if (!source || !target) return null
 
@@ -380,6 +397,9 @@ export default function GraphViewport({
                 source={source}
                 target={target}
                 style={edge.style}
+                routingMode={routingMode}
+                obstacles={nodes}
+                sourceAxis={edgeAnchorAxes?.get(edge.sourceId)}
                 onSelect={onEdgeSelect && connectionSourceId === null
                   ? (x, y) => onEdgeSelect(edge.id, x, y)
                   : undefined}
@@ -393,6 +413,8 @@ export default function GraphViewport({
             <GraphEdge
               source={connectionSource}
               target={previewTarget}
+              routingMode={routingMode}
+              obstacles={nodes}
               style={{ color: '#94a3b8', lineStyle: 'dashed' }}
             />
           )}

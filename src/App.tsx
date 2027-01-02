@@ -1,17 +1,30 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import AppLayout from './app/AppLayout'
 import GraphViewport from './graph/components/GraphViewport'
-import type { GraphNodeData, GraphEdgeData } from './graph/types'
+import type { GraphRoutingMode } from './graph/utils/getGraphEdgePath'
+import EdgeRoutingToggle from './features/genealogy/components/EdgeRoutingToggle'
+import GroupDisplayToggle from './features/genealogy/components/GroupDisplayToggle'
+import GroupVisualization from './features/genealogy/components/GroupVisualization'
+import PersonGroupField from './features/genealogy/components/PersonGroupField'
+import { assignPersonToGroup, unassignPersonFromGroup, type GroupAssignment } from './features/genealogy/services/personGroupAssignment'
+import type { GroupDisplayMode } from './features/genealogy/utils/groupGeometry'
+import type { GraphNodeData } from './graph/types'
 import PersonNode from './features/genealogy/components/PersonNode'
 import DraftPersonNode from './features/genealogy/components/DraftPersonNode'
 import PersonProfilePanel from './features/genealogy/components/PersonProfilePanel'
 import CanvasContextMenu from './features/genealogy/components/CanvasContextMenu'
 import PersonContextMenu from './features/genealogy/components/PersonContextMenu'
 import { personToGraphNode } from './features/genealogy/adapters/personToGraphNode'
-import { relationToGraphEdge } from './features/genealogy/adapters/relationToGraphEdge'
+import { buildRelationGraph, concernsPerson } from './features/genealogy/adapters/buildRelationGraph'
 import { useRelationEditor } from './features/genealogy/hooks/useRelationEditor'
 import RelationTypeMenu from './features/genealogy/components/RelationTypeMenu'
+import RelationTypeEditor from './features/genealogy/components/RelationTypeEditor'
+import {
+  saveRelationTypeDefinition,
+  deleteRelationTypePreservingRelations,
+  type RelationTypeDefinition,
+} from './features/genealogy/services/manageRelationTypes'
 import { loadPersonPhotoUrls } from './features/genealogy/utils/loadPersonPhotoUrls'
 import { photoToObjectUrl } from './features/genealogy/utils/photoToObjectUrl'
 import { createPersonAtPosition } from './features/genealogy/services/createPersonAtPosition'
@@ -20,12 +33,32 @@ import { getDataBase } from './db/db'
 import { getFullTree } from './repositories/tree.repository'
 import { updatePerson, deletePerson } from './repositories/person.repository'
 import { updatePersonPosition } from './repositories/personsPositions.repository'
-import type { Photo, TreeData, TreePerson } from './types/tree'
+import type { Photo, RelationType, TreeData, TreePerson } from './types/tree'
 
 import './App.css'
 import './devTools'
 
 const DRAFT_PERSON_PREFIX = '__draft_person__'
+const ROUTING_STORAGE_KEY = 'family-trees-edge-routing'
+const GROUP_DISPLAY_STORAGE_KEY = 'family-trees-group-display'
+
+function loadGroupDisplayMode(): GroupDisplayMode {
+  try {
+    return localStorage.getItem(GROUP_DISPLAY_STORAGE_KEY) === 'areas' ? 'areas' : 'rings'
+  } catch {
+    return 'rings'
+  }
+}
+
+function loadRoutingMode(): GraphRoutingMode {
+  try {
+    return localStorage.getItem(ROUTING_STORAGE_KEY) === 'orthogonal'
+      ? 'orthogonal'
+      : 'straight'
+  } catch {
+    return 'straight'
+  }
+}
 
 const isDraftPerson = (id: string): boolean =>
   id.startsWith(DRAFT_PERSON_PREFIX)
@@ -35,6 +68,13 @@ type CanvasMenuPosition = {
   y: number
   clientX: number
   clientY: number
+}
+
+type RelationTypeEditorSession = {
+  type: RelationType | null
+  relationIds: number[]
+  x: number
+  y: number
 }
 
 export default function App() {
@@ -55,6 +95,34 @@ export default function App() {
   const [selectedPersonId, setSelectedPersonId] = useState<number | null>(null)
   const nextDraftId = useRef(0)
   const relationEditor = useRelationEditor(tree, setTree, setOperationError)
+  const [typeEditor, setTypeEditor] = useState<RelationTypeEditorSession | null>(null)
+  const [focusedPersonId, setFocusedPersonId] = useState<number | null>(null)
+  const [routingMode, setRoutingMode] = useState<GraphRoutingMode>(loadRoutingMode)
+  const [groupDisplayMode, setGroupDisplayMode] = useState<GroupDisplayMode>(loadGroupDisplayMode)
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(GROUP_DISPLAY_STORAGE_KEY, groupDisplayMode)
+    } catch {
+      // Preferencja wizualna nie może blokować aplikacji.
+    }
+  }, [groupDisplayMode])
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(ROUTING_STORAGE_KEY, routingMode)
+    } catch {
+      // Preferencja wizualna nie może blokować aplikacji, jeśli storage jest niedostępny.
+    }
+  }, [routingMode])
+
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setFocusedPersonId(null)
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    return () => document.removeEventListener('keydown', handleKeyDown)
+  }, [])
 
   useEffect(() => {
     let isMounted = true
@@ -98,9 +166,15 @@ export default function App() {
     }
   }, [])
 
-  const graphEdges: GraphEdgeData[] = (tree?.relations ?? [])
-    .map(relationToGraphEdge)
-    .filter((edge) => edge !== null)
+  const visibleNodes = useMemo<GraphNodeData[]>(
+    () => [...nodes, ...draftNodes],
+    [nodes, draftNodes],
+  )
+
+  const relationGraph = useMemo(
+    () => buildRelationGraph(tree?.relations ?? [], nodes, focusedPersonId, routingMode, visibleNodes),
+    [tree?.relations, nodes, focusedPersonId, routingMode, visibleNodes],
+  )
 
   const handleNodeMove = (id: string, dx: number, dy: number) => {
     const moveNode = (node: GraphNodeData): GraphNodeData =>
@@ -207,6 +281,7 @@ export default function App() {
         current === id ? null : current,
       )
 
+      setFocusedPersonId((current) => current === id ? null : current)
       replacePersonPhotoUrl(id, null)
     } catch (error) {
       setOperationError(
@@ -249,42 +324,170 @@ export default function App() {
   )
 
   const handleStartRelation = (id: string) => {
+    setFocusedPersonId(null)
     setSelectedPersonId(null)
     setCanvasMenu(null)
     setPersonMenu(null)
     relationEditor.start(id)
   }
 
-  const menuRelation = tree?.relations.find((relation) => relation.id === relationEditor.menu?.relationId)
+  const handleEditPersonRelations = (id: number) => {
+    relationEditor.cancelConnection()
+    relationEditor.closeMenu()
+    setSelectedPersonId(null)
+    setCanvasMenu(null)
+    setPersonMenu(null)
+    setFocusedPersonId(id)
+  }
 
-  const visibleNodes: GraphNodeData[] = [...nodes, ...draftNodes]
+  const exitRelationFocus = () => {
+    setFocusedPersonId(null)
+    relationEditor.closeMenu()
+    setCanvasMenu(null)
+    setPersonMenu(null)
+  }
+
+  const handleEdgeMenu = (id: string, x: number, y: number, mode: 'types' | 'context') => {
+    const relationIds = relationGraph.relationIdsByEdgeId.get(id)
+    if (!relationIds?.length || relationEditor.busy) return
+
+    if (focusedPersonId !== null) {
+      const isActive = tree?.relations.some((relation) =>
+        relationIds.includes(relation.id) && concernsPerson(relation, focusedPersonId),
+      )
+
+      if (!isActive) {
+        // Kliknięcie wyszarzonej krawędzi tylko kończy tryb edycji osoby.
+        exitRelationFocus()
+        return
+      }
+    }
+
+    setSelectedPersonId(null)
+    setCanvasMenu(null)
+    setPersonMenu(null)
+    if (mode === 'types') void relationEditor.openTypes(relationIds, x, y)
+    else relationEditor.openContext(relationIds, x, y)
+  }
+
+  const openTypeEditor = (type: RelationType | null) => {
+    const menu = relationEditor.menu
+    if (!menu || relationEditor.busy) return
+
+    setTypeEditor({ type, relationIds: [...menu.relationIds], x: menu.x, y: menu.y })
+    relationEditor.closeMenu()
+  }
+
+  const closeTypeEditor = (session: RelationTypeEditorSession) => {
+    setTypeEditor(null)
+    void relationEditor.openTypes(session.relationIds, session.x, session.y)
+  }
+
+  const handleSaveType = async (data: RelationTypeDefinition) => {
+    const session = typeEditor
+    if (!session) throw new Error('Nie otwarto edytora typu relacji.')
+    const saved = await saveRelationTypeDefinition(session.type?.id ?? null, data)
+
+    // Definicja typu jest wspólna dla wszystkich korzystających z niej relacji.
+    setTree((current) => current ? {
+      ...current,
+      relations: current.relations.map((relation) =>
+        relation.type.id === saved.id ? { ...relation, type: saved } : relation,
+      ),
+    } : current)
+
+    closeTypeEditor(session)
+  }
+
+  const handleDeleteType = async () => {
+    const session = typeEditor
+    if (!session?.type) throw new Error('Nie wybrano typu relacji do usunięcia.')
+    const id = session.type.id
+    const fallback = await deleteRelationTypePreservingRelations(id)
+
+    setTree((current) => current ? {
+      ...current,
+      relations: current.relations.map((relation) =>
+        relation.type.id === id ? { ...relation, type: fallback } : relation,
+      ),
+    } : current)
+
+    closeTypeEditor(session)
+  }
+
+  const handleAssignGroup = async (personId: number, assignment: GroupAssignment) => {
+    const { group, status } = await assignPersonToGroup(personId, assignment)
+
+    setTree((current) => {
+      if (!current) return current
+      const person = current.persons.find((candidate) => candidate.id === personId)
+      if (!person) return current
+
+      const previous = current.groups.find((candidate) => candidate.id === group.id)
+      const updated = {
+        ...group,
+        persons: [
+          ...(previous?.persons.filter((member) => member.person.id !== personId) ?? []),
+          { person, status },
+        ],
+      }
+
+      return {
+        ...current,
+        groups: previous
+          ? current.groups.map((candidate) => candidate.id === group.id ? updated : candidate)
+          : [...current.groups, updated],
+      }
+    })
+  }
+
+  const handleUnassignGroup = async (personId: number, groupId: number) => {
+    await unassignPersonFromGroup(personId, groupId)
+    setTree((current) => current ? {
+      ...current,
+      groups: current.groups.map((group) => group.id === groupId ? {
+        ...group,
+        persons: group.persons.filter((member) => member.person.id !== personId),
+      } : group),
+    } : current)
+  }
+
+  const menuRelation = tree?.relations.find((relation) => relation.id === relationEditor.menu?.relationIds[0])
 
   return (
-    <AppLayout>
+    <AppLayout overlay={
+      <>
+        <EdgeRoutingToggle mode={routingMode} onChange={setRoutingMode} />
+        <GroupDisplayToggle mode={groupDisplayMode} onChange={setGroupDisplayMode} />
+      </>
+    }>
       <GraphViewport
         storageKey="family-trees-viewport"
         nodes={visibleNodes}
-        edges={graphEdges}
+        worldUnderlay={
+          tree && <GroupVisualization groups={tree.groups} nodes={visibleNodes} mode={groupDisplayMode} />
+        }
+        edges={relationGraph.edges}
+        edgeAnchors={relationGraph.anchors}
+        edgeAnchorAxes={relationGraph.anchorAxes}
+        routingMode={routingMode}
+        onCanvasClick={() => {
+          if (focusedPersonId !== null) exitRelationFocus()
+        }}
         connectionSourceId={relationEditor.sourceId}
         onConnectionCancel={relationEditor.cancelConnection}
-        canStartConnection={(node) => !isDraftPerson(node.id) && !relationEditor.busy}
+        canStartConnection={(node) => focusedPersonId === null && !isDraftPerson(node.id) && !relationEditor.busy}
         onNodeConnectStart={handleStartRelation}
-        onEdgeSelect={(id, x, y) => {
-          setSelectedPersonId(null)
-          setCanvasMenu(null)
-          setPersonMenu(null)
-          void relationEditor.openTypes(Number(id), x, y)
-        }}
-        onEdgeContextMenu={(id, x, y) => {
-          setSelectedPersonId(null)
-          setCanvasMenu(null)
-          setPersonMenu(null)
-          relationEditor.openContext(Number(id), x, y)
-        }}
+        onEdgeSelect={(id, x, y) => handleEdgeMenu(id, x, y, 'types')}
+        onEdgeContextMenu={(id, x, y) => handleEdgeMenu(id, x, y, 'context')}
         onNodeMove={handleNodeMove}
         onNodeDragEnd={handleNodeDragEnd}
         onCanvasContextMenu={(position) => {
           if (relationEditor.sourceId !== null || relationEditor.busy) return
+          if (focusedPersonId !== null) {
+            exitRelationFocus()
+            return
+          }
           relationEditor.closeMenu()
           setPersonMenu(null)
           setCanvasMenu(position)
@@ -292,6 +495,9 @@ export default function App() {
         onNodeContextMenu={(id, clientX, clientY) => {
           if (relationEditor.sourceId !== null || relationEditor.busy) return
           relationEditor.closeMenu()
+          if (focusedPersonId !== null && String(focusedPersonId) !== id) {
+            setFocusedPersonId(null)
+          }
           if (isDraftPerson(id)) return
           const personId = Number(id)
           if (deletingPersonIds.current.has(personId)) return
@@ -300,7 +506,13 @@ export default function App() {
           setPersonMenu({ id: personId, x: clientX, y: clientY })
         }}
         onNodeSelect={(id, x, y) => {
-          if (isDraftPerson(id) || relationEditor.busy) return
+          if (relationEditor.busy) return
+          if (focusedPersonId !== null) {
+            if (String(focusedPersonId) !== id) exitRelationFocus()
+            else relationEditor.closeMenu()
+            return
+          }
+          if (isDraftPerson(id)) return
           if (relationEditor.sourceId !== null) {
             void relationEditor.finish(id, x, y)
             return
@@ -366,6 +578,7 @@ export default function App() {
           y={personMenu.y}
           onClose={() => setPersonMenu(null)}
           onAddRelation={() => handleStartRelation(String(personMenu.id))}
+          onEditRelations={() => handleEditPersonRelations(personMenu.id)}
           onDeletePerson={() => {
             void handleDeletePerson(personMenu.id)
           }}
@@ -377,13 +590,28 @@ export default function App() {
           menu={relationEditor.menu}
           relation={menuRelation}
           onClose={relationEditor.closeMenu}
-          onChoose={(type) => void relationEditor.changeType(menuRelation.id, type)}
-          onOpenTypes={() => {
-            if (relationEditor.menu) {
-              void relationEditor.openTypes(menuRelation.id, relationEditor.menu.x, relationEditor.menu.y)
-            }
+          onCreateType={() => openTypeEditor(null)}
+          onEditType={openTypeEditor}
+          onChoose={(type) => {
+            if (relationEditor.menu) void relationEditor.changeType(relationEditor.menu.relationIds, type)
           }}
-          onDelete={() => void relationEditor.remove(menuRelation.id)}
+          onOpenTypes={() => {
+            const menu = relationEditor.menu
+            if (menu) void relationEditor.openTypes(menu.relationIds, menu.x, menu.y)
+          }}
+          onDelete={() => {
+            if (relationEditor.menu) void relationEditor.remove(relationEditor.menu.relationIds)
+          }}
+        />
+      )}
+
+      {typeEditor && (
+        <RelationTypeEditor
+          key={typeEditor.type?.id ?? 'new'}
+          type={typeEditor.type}
+          onClose={() => closeTypeEditor(typeEditor)}
+          onSave={handleSaveType}
+          onDelete={handleDeleteType}
         />
       )}
 
@@ -393,13 +621,14 @@ export default function App() {
           person={selectedPerson}
           photoUrl={photoUrls[String(selectedPerson.id)]}
           onPrimaryPhotoChange={(photo) => handlePrimaryPhotoChange(selectedPerson.id, photo)}
-          groups={tree?.groups
-            .filter((group) =>
-              group.persons.some(
-                (member) => member.person.id === selectedPerson.id,
-              ),
-            )
-            .map((group) => group.name) ?? []
+          groups={
+            <PersonGroupField
+              key={selectedPerson.id}
+              personId={selectedPerson.id}
+              groups={tree?.groups ?? []}
+              onAssign={(assignment) => handleAssignGroup(selectedPerson.id, assignment)}
+              onRemove={(id) => handleUnassignGroup(selectedPerson.id, id)}
+            />
           }
           onClose={() => setSelectedPersonId(null)}
           onSave={async (data) => {

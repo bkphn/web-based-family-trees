@@ -4,6 +4,7 @@ type PersonContextMenuProps = {
   x: number
   y: number
   onAddRelation: () => void
+  onEditRelations: () => void
   onDeletePerson: () => void
   onClose: () => void
 }
@@ -12,6 +13,7 @@ export default function PersonContextMenu({
   x,
   y,
   onAddRelation,
+  onEditRelations,
   onDeletePerson,
   onClose,
 }: PersonContextMenuProps) {
@@ -47,7 +49,7 @@ export default function PersonContextMenu({
       className="fixed z-50 min-w-44 rounded-lg border border-slate-200 bg-white p-1 shadow-xl"
       style={{
         left: Math.max(8, Math.min(x, window.innerWidth - 190)),
-        top: Math.max(8, Math.min(y, window.innerHeight - 98)),
+        top: Math.max(8, Math.min(y, window.innerHeight - 132)),
       }}
       onContextMenu={(event) => event.preventDefault()}
     >
@@ -58,6 +60,14 @@ export default function PersonContextMenu({
         onClick={onAddRelation}
       >
         Dodaj relację
+      </button>
+      <button
+        type="button"
+        role="menuitem"
+        className="w-full rounded-md px-3 py-2 text-left text-sm text-slate-800 hover:bg-slate-100"
+        onClick={onEditRelations}
+      >
+        Edytuj relacje
       </button>
       <button
         type="button"

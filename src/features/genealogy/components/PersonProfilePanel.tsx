@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { Person, Photo, TreePerson } from '../../../types/tree'
 import { usePersonNotes } from '../hooks/usePersonNotes'
 import PersonNote from './PersonNote'
@@ -18,7 +18,7 @@ type PersonProfilePanelProps = {
   onSave: (data: PersonEditData) => Promise<void>
   onClose: () => void
   // Dane te zostaną przekazane przez App po podłączeniu kolejnych repozytoriów.
-  groups?: string[]
+  groups?: ReactNode
   onPrimaryPhotoChange: (photo: Photo | null) => void
 }
 
@@ -298,7 +298,10 @@ export default function PersonProfilePanel({
                              focus:border-b focus:border-slate-400"
                 />
               </label>
-              <div className="break-words"><span className="font-medium">Grupy:</span> {groups?.length ? groups.join(', ') : '—'}</div>
+              <div className="flex min-w-0 items-start gap-1.5">
+                <span className="shrink-0 pt-0.5 font-medium">Grupy:</span>
+                <div className="min-w-0 flex-1">{groups ?? '—'}</div>
+              </div>
             </div>
           </div>
           <div className="mt-2 text-xs text-slate-400" role="status">
